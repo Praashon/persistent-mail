@@ -9,3 +9,6 @@ dist
 *.tsbuildinfo
 next-env.d.ts
 .directory
+
+# Raw Stitch design exports (reference only; deduplicated assets live in public/images/cairn)
+stitch_tempmail_designs/

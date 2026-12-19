@@ -19,6 +19,8 @@ const eslintConfig = [
       "coverage/**",
       "workers/email-ingress/.wrangler/**",
       "next-env.d.ts",
+      "stitch_tempmail_designs/**",
+      "public/images/**",
     ],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),

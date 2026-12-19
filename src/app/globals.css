@@ -1,0 +1,296 @@
+@import "tailwindcss";
+
+/* Opt-in dark theme: toggled by adding `.dark` to <html>. Light is the default polarity. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Cairn Kinetic Light tokens (stitch_tempmail_designs/cairn_design_system.md). */
+:root {
+  color-scheme: light;
+  --pm-surface: #fcf8ff;
+  --pm-surface-lowest: #ffffff;
+  --pm-surface-low: #f6f2fa;
+  --pm-surface-container: #f0ecf4;
+  --pm-surface-high: #eae7ee;
+  --pm-surface-highest: #e4e1e9;
+  --pm-ink: #1b1b20;
+  --pm-ink-muted: #3b494b;
+  --pm-outline: #6a7a7b;
+  --pm-primary: #006970;
+  --pm-on-primary: #ffffff;
+  --pm-primary-container: #00f0ff;
+  --pm-on-primary-container: #006970;
+  --pm-secondary: #622ce6;
+  --pm-on-secondary: #ffffff;
+  --pm-secondary-container: #7b4dff;
+  --pm-on-secondary-container: #fcf6ff;
+  --pm-tertiary: #715c00;
+  --pm-warning: #fed639;
+  --pm-on-warning: #3b2f00;
+  --pm-success: #00c896;
+  --pm-on-success: #00291e;
+  --pm-error: #ba1a1a;
+  --pm-on-error: #ffffff;
+  --pm-error-container: #ffdad6;
+  --pm-on-error-container: #93000a;
+  --pm-inverse-surface: #303036;
+  --pm-inverse-on-surface: #f3eff7;
+  --pm-shadow: 27 27 32;
+  --pm-shadow-teal: 0 105 112;
+  --pm-shadow-violet: 98 44 230;
+}
+
+.dark {
+  color-scheme: dark;
+  --pm-surface: #131318;
+  --pm-surface-lowest: #0e0e13;
+  --pm-surface-low: #1b1b20;
+  --pm-surface-container: #1f1f25;
+  --pm-surface-high: #2a292f;
+  --pm-surface-highest: #35343a;
+  --pm-ink: #e4e1e9;
+  --pm-ink-muted: #b9cacb;
+  --pm-outline: #849495;
+  --pm-primary: #dbfcff;
+  --pm-on-primary: #00363a;
+  --pm-primary-container: #00f0ff;
+  --pm-on-primary-container: #006970;
+  --pm-secondary: #cdbdff;
+  --pm-on-secondary: #360096;
+  --pm-secondary-container: #5104d5;
+  --pm-on-secondary-container: #bfadff;
+  --pm-tertiary: #fff5de;
+  --pm-warning: #fed639;
+  --pm-on-warning: #3b2f00;
+  --pm-success: #00c896;
+  --pm-on-success: #00291e;
+  --pm-error: #ffb4ab;
+  --pm-on-error: #690005;
+  --pm-error-container: #93000a;
+  --pm-on-error-container: #ffdad6;
+  --pm-inverse-surface: #e4e1e9;
+  --pm-inverse-on-surface: #303036;
+  --pm-shadow: 0 0 0;
+  --pm-shadow-teal: 0 0 0;
+  --pm-shadow-violet: 0 0 0;
+}
+
+@theme inline {
+  --color-surface: var(--pm-surface);
+  --color-surface-lowest: var(--pm-surface-lowest);
+  --color-surface-low: var(--pm-surface-low);
+  --color-surface-container: var(--pm-surface-container);
+  --color-surface-high: var(--pm-surface-high);
+  --color-surface-highest: var(--pm-surface-highest);
+  --color-ink: var(--pm-ink);
+  --color-ink-muted: var(--pm-ink-muted);
+  --color-outline: var(--pm-outline);
+  --color-primary: var(--pm-primary);
+  --color-on-primary: var(--pm-on-primary);
+  --color-primary-container: var(--pm-primary-container);
+  --color-on-primary-container: var(--pm-on-primary-container);
+  --color-secondary: var(--pm-secondary);
+  --color-on-secondary: var(--pm-on-secondary);
+  --color-secondary-container: var(--pm-secondary-container);
+  --color-on-secondary-container: var(--pm-on-secondary-container);
+  --color-tertiary: var(--pm-tertiary);
+  --color-warning: var(--pm-warning);
+  --color-on-warning: var(--pm-on-warning);
+  --color-success: var(--pm-success);
+  --color-on-success: var(--pm-on-success);
+  --color-error: var(--pm-error);
+  --color-on-error: var(--pm-on-error);
+  --color-error-container: var(--pm-error-container);
+  --color-on-error-container: var(--pm-on-error-container);
+  --color-inverse-surface: var(--pm-inverse-surface);
+  --color-inverse-on-surface: var(--pm-inverse-on-surface);
+
+  --font-display: var(--font-alata), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-source-code-pro), ui-monospace, SFMono-Regular, monospace;
+
+  --shadow-soft: 0 6px 24px -8px rgb(var(--pm-shadow) / 0.1);
+  --shadow-lift: 0 20px 48px -14px rgb(var(--pm-shadow) / 0.14);
+  --shadow-teal: 0 20px 48px -14px rgb(var(--pm-shadow-teal) / 0.22);
+  --shadow-violet: 0 20px 48px -14px rgb(var(--pm-shadow-violet) / 0.18);
+}
+
+html {
+  background-color: var(--pm-surface);
+}
+
+body {
+  background-color: var(--pm-surface);
+  color: var(--pm-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background-color: var(--pm-primary);
+  color: var(--pm-on-primary);
+}
+
+/* ---------- Cairn motion system ---------- */
+
+@keyframes cairn-float {
+  0%,
+  100% {
+    transform: translateY(0) rotateX(2deg) rotateY(-4deg) translateZ(0);
+  }
+  50% {
+    transform: translateY(-12px) rotateX(-3deg) rotateY(4deg) translateZ(16px);
+  }
+}
+
+@keyframes cairn-enter {
+  from {
+    opacity: 0;
+    transform: perspective(900px) rotateX(10deg) translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(900px) rotateX(0) translateY(0);
+  }
+}
+
+@keyframes cairn-flip {
+  0% {
+    transform: perspective(400px) rotateY(0);
+  }
+  50% {
+    transform: perspective(400px) rotateY(90deg);
+  }
+  100% {
+    transform: perspective(400px) rotateY(0);
+  }
+}
+
+@keyframes cairn-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.45;
+  }
+}
+
+@keyframes cairn-pop {
+  from {
+    opacity: 0;
+    transform: perspective(900px) rotateX(-12deg) translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(900px) rotateX(0) translateY(0) scale(1);
+  }
+}
+
+@keyframes cairn-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cairn-panel {
+  from {
+    opacity: 0;
+    transform: perspective(1000px) rotateY(-6deg) translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1000px) rotateY(0) translateX(0);
+  }
+}
+
+.cairn-scene {
+  perspective: 1000px;
+  transform-style: preserve-3d;
+}
+
+.cairn-float {
+  animation: cairn-float 6s ease-in-out infinite;
+  transform-style: preserve-3d;
+}
+
+.cairn-enter {
+  animation: cairn-enter 500ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cairn-pop {
+  animation: cairn-pop 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cairn-fade {
+  animation: cairn-fade 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cairn-panel {
+  animation: cairn-panel 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cairn-flip {
+  animation: cairn-flip 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cairn-pulse-dot {
+  animation: cairn-pulse 1.2s ease-in-out infinite;
+}
+
+.cairn-btn {
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cairn-btn:not(:disabled):hover {
+  transform: perspective(600px) translateY(-2px) translateZ(8px);
+}
+
+.cairn-btn:not(:disabled):active {
+  transform: perspective(600px) translateY(1px) translateZ(0);
+}
+
+.cairn-card {
+  transform-style: preserve-3d;
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cairn-card:hover {
+  transform: perspective(900px) rotateX(3deg) rotateY(-3deg) translateY(-4px) translateZ(10px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cairn-float,
+  .cairn-enter,
+  .cairn-pop,
+  .cairn-fade,
+  .cairn-panel,
+  .cairn-flip,
+  .cairn-pulse-dot {
+    animation: none !important;
+  }
+
+  .cairn-btn:not(:disabled):hover,
+  .cairn-btn:not(:disabled):active,
+  .cairn-card:hover,
+  [data-tilt] {
+    transform: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
