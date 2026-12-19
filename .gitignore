@@ -1,0 +1,11 @@
+node_modules
+.next
+.env
+.env.local
+.env.*.local
+.wrangler
+coverage
+dist
+*.tsbuildinfo
+next-env.d.ts
+.directory

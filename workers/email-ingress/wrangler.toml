@@ -1,0 +1,16 @@
+name = "persistent-mail-email-ingress"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Do NOT commit WEBHOOK_URL or EMAIL_WEBHOOK_SECRET here.
+# Set them separately per environment using Wrangler secrets:
+#   wrangler secret put WEBHOOK_URL --env preview
+#   wrangler secret put EMAIL_WEBHOOK_SECRET --env preview
+#   wrangler secret put WEBHOOK_URL --env production
+#   wrangler secret put EMAIL_WEBHOOK_SECRET --env production
+
+[env.preview.vars]
+MAIL_DOMAIN = "preview.example.com"
+
+[env.production.vars]
+MAIL_DOMAIN = "mail.example.com"
