@@ -203,8 +203,10 @@ export function createPGliteDbClient(dataDir?: string): DbClient {
 }
 
 let testDbOverride: DbClient | null = null;
-let singletonDb: DbClient | null = null;
-let singletonUrl: string | null = null;
+const globalForDb = globalThis as typeof globalThis & {
+  __pmSingletonDb?: DbClient;
+  __pmSingletonUrl?: string;
+};
 
 function isNeonHost(databaseUrl: string): boolean {
   try {
@@ -236,12 +238,12 @@ export function getDb(): DbClient {
     throw new Error("DATABASE_URL is required to initialize the database client.");
   }
 
-  if (!singletonDb || singletonUrl !== databaseUrl) {
-    singletonDb = createDbClientFromUrl(databaseUrl);
-    singletonUrl = databaseUrl;
+  if (!globalForDb.__pmSingletonDb || globalForDb.__pmSingletonUrl !== databaseUrl) {
+    globalForDb.__pmSingletonDb = createDbClientFromUrl(databaseUrl);
+    globalForDb.__pmSingletonUrl = databaseUrl;
   }
 
-  return singletonDb;
+  return globalForDb.__pmSingletonDb;
 }
 
 export function setDbForTests(db: DbClient | null): void {

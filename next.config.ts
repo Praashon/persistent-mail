@@ -22,6 +22,7 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@persistent-mail/shared"],
+  serverExternalPackages: ["@electric-sql/pglite", "pg", "ws"],
   poweredByHeader: false,
   async headers() {
     return [
