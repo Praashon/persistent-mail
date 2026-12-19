@@ -63,7 +63,7 @@ The owner control panel may only be linked in the owner's signed-in UI, but ever
 
 ### Mail domain and DNS
 
-Use `mail.example.com` as the planned receiving domain. Before changing DNS, confirm the domain's current authoritative nameservers, existing apex website records, existing MX records, and whether Cloudflare Email Routing supports the selected subdomain configuration. Preserve apex records and existing email service. Do not change DNS as part of local code work.
+Use `mail.example.com` as a neutral placeholder receiving domain until the owner selects a dedicated non-personal domain. Before changing DNS, confirm the domain's current authoritative nameservers, existing apex website records, existing MX records, and whether Cloudflare Email Routing supports the selected domain configuration (note: native catch-all rules apply to apex domains). Preserve apex records and existing email service if sharing a zone. Do not change DNS as part of local code work.
 
 The `.np` registry describes `.np` registrations as free, but registration cost does not confirm nameserver delegation, Cloudflare onboarding, or mail delivery. [Registry FAQ](https://register.com.np/FAQs/), [DNS configuration guidance](https://register.com.np/how-to-apply-dns)
 
@@ -166,7 +166,7 @@ Document these variables in `.env.example` with placeholder values only:
 - `AUTH_GOOGLE_ID`
 - `AUTH_GOOGLE_SECRET`
 - `OWNER_EMAIL`
-- `MAIL_DOMAIN` (initial target `mail.example.com`)
+- `MAIL_DOMAIN` (placeholder `mail.example.com`; replace with dedicated non-personal receiving domain)
 - `EMAIL_WEBHOOK_SECRET`
 - `TURNSTILE_SECRET_KEY`
 - `NEXT_PUBLIC_TURNSTILE_SITE_KEY`

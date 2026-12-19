@@ -10,13 +10,14 @@ and must be re-verified against primary documentation at cutover time.
 
 ---
 
-## 1. `.com.np` & Cloudflare Pre-Flight Check
+## 1. Domain Registrar & Cloudflare Pre-Flight Check
 
-- [ ] **Verify authoritative nameservers at `register.com.np`:** Confirm the current delegated
-      nameservers and registration status for `example.com` using the registry portal and DNS
-      lookup tools (`dig NS example.com`). Reference:
-      [`.np` registry FAQ](https://register.com.np/FAQs/) and
-      [`.np` DNS configuration guidance](https://register.com.np/how-to-apply-dns).
+- [ ] **Choose a dedicated non-personal receiving domain** (placeholder `mail.example.com`). Using
+      a dedicated domain keeps your personal name out of generated addresses and allows native
+      Cloudflare Email Routing catch-all rules (`*@<domain>`) without touching personal mail.
+- [ ] **Verify authoritative nameservers at your registrar:** Confirm the current delegated
+      nameservers and registration status for your domain (`example.com`) using the registry portal
+      and DNS lookup tools (`dig NS example.com`).
 - [ ] **Snapshot every existing DNS record** before modifying nameservers or onboarding the zone to
       Cloudflare (export zone file or save full query output offline — never commit real tokens):
   - Apex `A` and `AAAA` records
@@ -58,16 +59,16 @@ before changing production DNS:
 ### Choose One Option Before Cutover
 
 1. **Option 1 — Verify current Cloudflare behavior on `mail.example.com` / preview zone:**
-   Proceed with `mail.example.com` catch-all routing _only_ if you confirm directly in Cloudflare
-   that subdomain catch-all routing to an Email Worker is currently supported and passes end-to-end
+   Proceed with subdomain catch-all routing _only_ if you confirm directly in Cloudflare that
+   subdomain catch-all routing to an Email Worker is currently supported and passes end-to-end
    testing on a preview subdomain first.
-2. **Option 2 — Dedicated zone / apex domain solely for Persistent Mail:**
-   Register or delegate a separate domain dedicated strictly to Persistent Mail so its **apex**
-   supports the native catch-all (`*@<dedicated-domain>`) -> Email Worker. This leaves
-   `example.com` and its existing website and email delivery completely untouched. Update
-   `MAIL_DOMAIN` in Vercel and `workers/email-ingress/wrangler.toml` accordingly.
+2. **Option 2 — Dedicated zone / apex domain solely for Persistent Mail (recommended):**
+   Register or delegate a separate non-personal domain dedicated strictly to Persistent Mail so its
+   **apex** supports the native catch-all (`*@<dedicated-domain>`) -> Email Worker. This avoids
+   exposing a personal domain name and leaves any other website and email delivery completely
+   untouched. Update `MAIL_DOMAIN` in Vercel and `workers/email-ingress/wrangler.toml` accordingly.
 3. **Option 3 — Future opt-in Cloudflare Email Routing API literal-rule sync (not implemented):**
-   Keep `mail.example.com` and synchronize explicit literal rules per active inbox (within the
+   Keep a subdomain and synchronize explicit literal rules per active inbox (within the
    50-active-inbox global cap) through the Cloudflare Email Routing API on inbox create/delete.
    **This integration is not implemented.** Do not build it without explicit owner approval, a
    scoped least-privilege Cloudflare API token plan, and an update to `PLAN.md`.
@@ -99,7 +100,7 @@ Vercel with distinct values for **Preview** and **Production**:
 - [ ] `AUTH_GOOGLE_ID` (Google OAuth client ID)
 - [ ] `AUTH_GOOGLE_SECRET` (Google OAuth client secret)
 - [ ] `OWNER_EMAIL` (exact owner Google email; normalized to lowercase at runtime)
-- [ ] `MAIL_DOMAIN` (`mail.example.com` in production; separate test domain in preview)
+- [ ] `MAIL_DOMAIN` (placeholder `mail.example.com` — replace with dedicated non-personal domain in production; separate test domain in preview)
 - [ ] `EMAIL_WEBHOOK_SECRET` (unique random HMAC secret matching the corresponding Worker env)
 - [ ] `TURNSTILE_SECRET_KEY` (real widget secret key; **not** the `1x00...` dummy test key)
 - [ ] `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (real widget site key; **not** the `1x00...` dummy test key)
@@ -168,7 +169,7 @@ them per environment with Wrangler (only after owner approval):
 
 ## 4. Cloudflare Worker Verification & Preview-Domain End-to-End Mail Test
 
-Always validate locally first, then on a preview/test domain, before routing `mail.example.com`.
+Always validate locally first, then on a preview/test domain, before routing your production `MAIL_DOMAIN`.
 
 ### Local & Dry-Run Checks
 
@@ -243,7 +244,7 @@ with no uptime/delivery SLA and no hidden paid overages.
 
 ### Final Owner Sign-Off
 
-- [ ] Apex `example.com` website and existing email records verified intact from snapshot
+- [ ] Any existing apex website and email records verified intact from snapshot
 - [ ] Subdomain catch-all caveat resolved (Option 1 verified, Option 2 dedicated apex chosen, or
       Option 3 separately approved and designed)
 - [ ] Preview and production isolated (Neon branches, Vercel envs, Worker secrets, Turnstile keys)

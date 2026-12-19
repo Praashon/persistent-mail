@@ -105,7 +105,7 @@ describe("packages/shared address helpers", () => {
       domain: "mail.example.com",
     });
 
-    expect(parseRecipientAddress("user@other.example.com", "mail.example.com")).toBeNull();
+    expect(parseRecipientAddress("user@other.example.net", "mail.example.com")).toBeNull();
     expect(parseRecipientAddress("user@@mail.example.com", "mail.example.com")).toBeNull();
     expect(parseRecipientAddress("<user@mail.example.com>", "mail.example.com")).toBeNull();
     expect(parseRecipientAddress("Alice <user@mail.example.com>", "mail.example.com")).toBeNull();
@@ -132,7 +132,7 @@ describe("packages/shared webhook signing", () => {
       timestamp,
       nonce,
       envelopeFrom: "Sender@Example.COM",
-      envelopeTo: "Inbox@Mail.Example.COM",
+      envelopeTo: "Inbox@Mail.Example.Com",
       bodyBytes,
     });
 

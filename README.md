@@ -154,8 +154,8 @@ TEST_DATABASE_URL="postgres://user:pass@localhost:5432/persistent_mail_test" pnp
 
 Before touching authoritative DNS, Cloudflare Email Routing, credentials, or Vercel/Worker
 deployments, follow [`docs/DNS_AND_DEPLOYMENT_CHECKLIST.md`](docs/DNS_AND_DEPLOYMENT_CHECKLIST.md).
-The initial planned receiving domain is `mail.example.com`; self-hosters must replace it with
-their own domain and review the Cloudflare subdomain catch-all caveat in the checklist.
+The placeholder receiving domain is `mail.example.com`; configure your own dedicated non-personal
+domain and review the Cloudflare subdomain catch-all caveat in the checklist.
 
 ## Documentation
 
