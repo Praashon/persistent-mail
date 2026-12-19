@@ -1,0 +1,11 @@
+From: =?utf-8?Q?Weird_Sender?= <weird@example.com>
+To: not-really-valid-address
+Subject: Folded Header
+ With Continuation Line
+Date: definitely-not-a-date
+X-Custom-Untrusted: should-not-appear
+Message-ID: <malformed-001@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Body survives malformed headers gracefully.

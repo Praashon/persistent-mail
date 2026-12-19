@@ -1,0 +1,34 @@
+From: Billing Bot <billing@example.com>
+To: testalias@mail.example.com
+Subject: Receipt With Attachments
+Date: Fri, 18 Dec 2026 10:10:00 +0000
+Message-ID: <multipart-001@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="PMBOUNDARY123"
+
+--PMBOUNDARY123
+Content-Type: multipart/alternative; boundary="PMALT456"
+
+--PMALT456
+Content-Type: text/plain; charset=utf-8
+
+Your monthly statement is attached.
+--PMALT456
+Content-Type: text/html; charset=utf-8
+
+<p>Your <b>monthly statement</b> is attached.</p>
+--PMALT456--
+
+--PMBOUNDARY123
+Content-Type: application/pdf; name="statement-december.pdf"
+Content-Disposition: attachment; filename="statement-december.pdf"
+Content-Transfer-Encoding: base64
+
+U0VDUkVUX0FUVEFDSE1FTlRfUExBQ0VIT0xERVJfUERGX0JZVEVTX1hZWg==
+--PMBOUNDARY123
+Content-Type: image/png; name="inline-logo.png"
+Content-Disposition: inline; filename="inline-logo.png"
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=
+--PMBOUNDARY123--

@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    # Optional Postgres concurrency tests:
+    # By default `pnpm test` runs against embedded PGlite. To exercise locking and
+    # concurrency paths against real PostgreSQL, provide TEST_DATABASE_URL pointing
+    # to a disposable Postgres instance or Neon test branch (never production).
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.25.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Check formatting
+        run: pnpm format:check
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Run application tests
+        run: pnpm test
+
+      - name: Run email worker tests
+        run: pnpm test:worker
+
+      - name: Dry-run email worker deploy
+        run: pnpm --filter @persistent-mail/email-ingress exec wrangler deploy --dry-run
+
+      - name: Build Next.js app
+        env:
+          # Safe non-secret placeholders so Next.js builds cleanly without real credentials.
+          # Never enable DEV_AUTH_BYPASS in CI or production builds.
+          DATABASE_URL: pglite://memory
+          AUTH_SECRET: ci-placeholder-auth-secret-not-for-production
+          AUTH_GOOGLE_ID: ci-placeholder-google-client-id
+          AUTH_GOOGLE_SECRET: ci-placeholder-google-client-secret
+          OWNER_EMAIL: owner@example.com
+          MAIL_DOMAIN: mail.example.com
+          EMAIL_WEBHOOK_SECRET: ci-placeholder-webhook-secret-not-for-production
+          TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+          CRON_SECRET: ciPlaceholderCronSecret00000000
+          DEV_AUTH_BYPASS: "false"
+        run: pnpm build

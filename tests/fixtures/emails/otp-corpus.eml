@@ -1,0 +1,43 @@
+From: Auth Service <no-reply@example.com>
+To: testalias@mail.example.com
+Subject: Confirm your account
+Date: Fri, 18 Dec 2026 10:30:00 +0000
+Message-ID: <otp-001@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="OTPBOUND"
+
+--OTPBOUND
+Content-Type: text/plain; charset=utf-8
+
+Copyright 2025 Example Corp. Valid until 2026-03-14 and 03/14/2026 or March 14, 2027.
+Future roadmap covers 2024, 2028, and 2035.
+Support phone: +1-555-019-2834 or (415) 555-0198.
+Address: 123 Market St, San Francisco, CA 94107, ZIP 10001.
+Order #492817 | Invoice INV-883920 | Tracking 88442211 | Ticket #918273.
+Total charged: $1234.56 (USD 4500).
+Theme accent color #a1b2c3 and dark shade #654321.
+
+Your verification code is: 482913
+Backup passcode: K9P4-M2
+
+Click the magic link to verify your account:
+https://auth.example.com/verify?token=synthetic-token-123
+Insecure link (must ignore): http://insecure.example.com/verify?token=bad
+Unsubscribe: https://example.com/unsubscribe?id=123
+--OTPBOUND
+Content-Type: text/html; charset=utf-8
+
+<html>
+  <head><style>.btn { background-color: #112233; color: #445566; }</style></head>
+  <body>
+    <p>Order #492817 total $1234.56 on 2026-03-14.</p>
+    <p>Your verification code is: <strong>482913</strong></p>
+    <p>Backup passcode: <code>K9P4-M2</code></p>
+    <p><a href="https://auth.example.com/verify?token=synthetic-token-123">Verify email address</a></p>
+    <p><a href="javascript:alert(1)">Verify spoof</a></p>
+    <p><a href="http://insecure.example.com/verify?token=bad">Verify HTTP</a></p>
+    <p><a href="data:text/html,verify">Verify Data</a></p>
+    <p><a href="https://example.com/unsubscribe?id=123">Unsubscribe</a></p>
+  </body>
+</html>
+--OTPBOUND--

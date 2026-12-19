@@ -1,0 +1,11 @@
+Authentication-Results: attacker.example; spf=pass; dkim=pass; dmarc=pass
+Authentication-Results: mx.cloudflare.net; spf=fail; dkim=fail; dmarc=fail
+From: Spoofer <spoof@attacker.example>
+To: testalias@mail.example.com
+Subject: Spoofed Top Auth Header
+Date: Fri, 18 Dec 2026 10:20:00 +0000
+Message-ID: <auth-spoofed-001@attacker.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Attempted Authentication-Results spoofing above the real Cloudflare header.

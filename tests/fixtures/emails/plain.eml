@@ -1,0 +1,10 @@
+From: Sender Example <sender@example.com>
+To: testalias@mail.example.com
+Subject: Hello Plain Text
+Date: Fri, 18 Dec 2026 10:00:00 +0000
+Message-ID: <plain-001@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello from the plain text fixture.
+Line two with simple content.
