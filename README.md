@@ -16,11 +16,13 @@ Repository: <https://github.com/praashon/temp-mail-unlimited>
 Persistent Mail is a best-effort personal project with strict limits — not an unlimited public
 email service.
 
-- **Owner-only & capped:** 1 account (`OWNER_EMAIL`) with up to 15 active inboxes. Every other Google
+- **Owner-only & capped:** 1 account (`OWNER_EMAIL`) with up to 30 active inboxes. Every other Google
   account is rejected, and there is no invite flow.
 - **Custom or random addresses:** Choose a name (2–64 lowercase letters, digits, dots, hyphens, or
   underscores) or generate a random 26-character one. `hi`, `postmaster`, `abuse`, and
   `mailer-daemon` are reserved, and a deleted name can never be used again.
+- **Clear or delete:** Clearing an inbox permanently deletes its messages and keeps the address
+  receiving mail. Deleting an inbox also retires its address for good.
 - **Long sessions:** Sign-in lasts 180 days (`SESSION_MAX_AGE_DAYS`, 1–365) and renews about once a
   day while the app is in use. Rotating `AUTH_SECRET` signs out every device.
 - **Receive-only:** No outbound sending, replying, or forwarding.
@@ -73,8 +75,8 @@ Prerequisites: **Node.js 22+** and **pnpm 12.x** (CI pins `12.25.1`).
    - `DATABASE_URL=pglite://memory` (ephemeral in-memory PGlite) or `pglite://./.data/pglite`
      (persisted locally).
    - **Turnstile keys are optional.** Personal mode has no public form, so leave them blank.
-   - **Updating an older `.env.local`:** set `MAX_ACCOUNTS=1`, `MAX_INBOXES_PER_ACCOUNT=15`, and
-     `MAX_ACTIVE_INBOXES_GLOBAL=15`. Values in the file override the new defaults.
+   - **Updating an older `.env.local`:** set `MAX_ACCOUNTS=1`, `MAX_INBOXES_PER_ACCOUNT=30`, and
+     `MAX_ACTIVE_INBOXES_GLOBAL=30`. Values in the file override the new defaults.
    - **Optional local-only `DEV_AUTH_BYPASS=true`:** To develop locally without Google OAuth
      credentials, you may set `DEV_AUTH_BYPASS=true` in `.env.local`. Never enable it in preview or
      production — environment validation throws if `DEV_AUTH_BYPASS=true` when

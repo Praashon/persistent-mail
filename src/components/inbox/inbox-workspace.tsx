@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Dices,
+  Eraser,
   Inbox,
   LogOut,
   Mail,
@@ -101,6 +102,8 @@ export function InboxWorkspace({
   const customNameRef = useRef<HTMLInputElement>(null);
   const [deletingInbox, setDeletingInbox] = useState(false);
   const [confirmDeleteInbox, setConfirmDeleteInbox] = useState(false);
+  const [clearingMessages, setClearingMessages] = useState(false);
+  const [confirmClearMessages, setConfirmClearMessages] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
 
   const [burstSecondsLeft, setBurstSecondsLeft] = useState(0);
@@ -349,6 +352,55 @@ export function InboxWorkspace({
     void handleCreateInbox(name);
   };
 
+  const forgetCachedMessages = (inboxId: string) => {
+    for (const cached of [...messageCacheRef.current.values()]) {
+      if (cached.inboxId === inboxId) {
+        messageCacheRef.current.delete(cached.id);
+      }
+    }
+  };
+
+  const handleClearMessages = async () => {
+    if (!selectedInbox || clearingMessages) {
+      return;
+    }
+    const inboxId = selectedInbox.id;
+    setConfirmClearMessages(false);
+    setClearingMessages(true);
+    setWorkspaceError(null);
+    try {
+      await apiFetch(`${apiBase}/${inboxId}/messages`, { method: "DELETE" });
+      forgetCachedMessages(inboxId);
+      setInboxes((prev) =>
+        prev.map((item) =>
+          item.id === inboxId ? { ...item, messageCount: 0, evictionWarning: false } : item,
+        ),
+      );
+      if (selectionRef.current.inboxId === inboxId) {
+        // Anything still loading was requested before the clear and would bring messages back.
+        listRequestRef.current?.abort();
+        listRequestRef.current = null;
+        detailRequestRef.current?.abort();
+        setLoadingList(false);
+        setLoadingMore(false);
+        setLoadingDetail(false);
+        setMessages([]);
+        setNextCursor(null);
+        setSelectedMessage(null);
+        setSelectedMessageId(null);
+        setMessageCount(0);
+        setEvictionWarning(false);
+      }
+      notify("Messages cleared. The address is still active.", "success");
+    } catch (err) {
+      const msg = errorMessage(err, "Could not clear messages.");
+      setWorkspaceError(msg);
+      notify(msg, "error");
+    } finally {
+      setClearingMessages(false);
+    }
+  };
+
   const handleDeleteInbox = async () => {
     if (!selectedInbox) {
       return;
@@ -360,11 +412,7 @@ export function InboxWorkspace({
     try {
       await apiFetch(`${apiBase}/${selectedInbox.id}`, { method: "DELETE" });
       notify("Inbox deleted. Its address remains permanently reserved.", "info");
-      for (const cached of [...messageCacheRef.current.values()]) {
-        if (cached.inboxId === selectedInbox.id) {
-          messageCacheRef.current.delete(cached.id);
-        }
-      }
+      forgetCachedMessages(selectedInbox.id);
       if (mode === "owner") {
         setInboxes((prev) =>
           prev.map((item) =>
@@ -500,14 +548,14 @@ export function InboxWorkspace({
         <div className="flex flex-wrap items-center gap-3 px-4 py-3">
           {isMember ? (
             <>
-              <div className="basis-[calc(100%-8rem)] xl:basis-auto xl:border-r xl:pr-4">
+              <div className="basis-[calc(100%-8rem)] min-[1440px]:basis-auto min-[1440px]:border-r min-[1440px]:pr-4">
                 <BrandLink />
               </div>
 
               <form
                 onSubmit={handleCustomSubmit}
                 noValidate
-                className="group/create relative order-3 flex w-full flex-wrap items-center gap-2 sm:flex-nowrap md:max-w-[480px] xl:order-none xl:w-auto xl:flex-1 xl:max-w-[440px]"
+                className="group/create relative order-3 flex w-full flex-wrap items-center gap-2 sm:flex-nowrap md:max-w-[480px] lg:w-auto lg:min-w-[320px] lg:flex-1 min-[1440px]:order-none"
               >
                 <label htmlFor="custom-local-part" className="sr-only">
                   New address name
@@ -585,7 +633,7 @@ export function InboxWorkspace({
             </p>
           )}
 
-          <div className="order-4 flex flex-wrap items-center gap-2 xl:order-none xl:ml-auto">
+          <div className="order-4 flex flex-wrap items-center gap-2 lg:ml-auto min-[1440px]:order-none">
             <div
               role="group"
               aria-label="View mode"
@@ -622,22 +670,33 @@ export function InboxWorkspace({
                   Export MD
                 </a>
                 {selectedInbox.status === "active" ? (
-                  <Button
-                    variant="dangerSoft"
-                    size="sm"
-                    disabled={deletingInbox}
-                    onClick={() => setConfirmDeleteInbox(true)}
-                  >
-                    <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
-                    Delete Inbox
-                  </Button>
+                  <>
+                    <Button
+                      variant="tonal"
+                      size="sm"
+                      disabled={messageCount === 0 || clearingMessages || deletingInbox}
+                      onClick={() => setConfirmClearMessages(true)}
+                    >
+                      <Eraser aria-hidden="true" className="h-3.5 w-3.5" />
+                      {clearingMessages ? "Clearing…" : "Clear messages"}
+                    </Button>
+                    <Button
+                      variant="dangerSoft"
+                      size="sm"
+                      disabled={deletingInbox || clearingMessages}
+                      onClick={() => setConfirmDeleteInbox(true)}
+                    >
+                      <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                      Delete Inbox
+                    </Button>
+                  </>
                 ) : null}
               </>
             ) : null}
           </div>
 
           {isMember ? (
-            <div className="order-2 ml-auto flex items-center gap-2 xl:order-none xl:ml-0">
+            <div className="order-2 ml-auto flex items-center gap-2 min-[1440px]:order-none min-[1440px]:ml-0">
               {isOwner ? (
                 <Link
                   href="/owner"
@@ -971,6 +1030,22 @@ export function InboxWorkspace({
           </>
         )}
       </Body>
+
+      <ConfirmDialog
+        open={confirmClearMessages}
+        title="Clear all messages?"
+        confirmLabel="Clear messages"
+        busy={clearingMessages}
+        onClose={() => setConfirmClearMessages(false)}
+        onConfirm={() => void handleClearMessages()}
+      >
+        <p>
+          Delete {messageCount === 1 ? "the only message" : `all ${messageCount} messages`} in{" "}
+          <span className="font-mono break-all text-ink">{selectedInbox?.address}</span>? The
+          address stays active and continues receiving mail.
+        </p>
+        <p className="mt-2 font-semibold text-ink">Cleared messages cannot be recovered.</p>
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={confirmDeleteInbox}

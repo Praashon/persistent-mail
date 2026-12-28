@@ -104,14 +104,14 @@ Vercel with distinct values for **Preview** and **Production**:
 - [ ] `EMAIL_WEBHOOK_SECRET` (unique random HMAC secret matching the corresponding Worker env)
 - [ ] `SESSION_MAX_AGE_DAYS` (default `180`, allowed `1`–`365`)
 - [ ] `MAX_ACCOUNTS` (default `1`)
-- [ ] `MAX_INBOXES_PER_ACCOUNT` (default `15`)
+- [ ] `MAX_INBOXES_PER_ACCOUNT` (default `30`)
 - [ ] `MAX_MESSAGES_PER_INBOX` (default `100`)
 - [ ] `MAX_RAW_EMAIL_BYTES` (default `2097152` — lower if Worker CPU exceeds 10 ms)
 - [ ] `MAX_STORED_BODY_BYTES` (default `65536`)
 - [ ] `CRON_SECRET` (random secret with **at least 16 alphanumeric characters**, e.g.,
       `openssl rand -hex 24`)
 - [ ] Optional overrides (confirm defaults or set explicitly):
-  - `MAX_ACTIVE_INBOXES_GLOBAL` (default `15`)
+  - `MAX_ACTIVE_INBOXES_GLOBAL` (default `30`)
   - `DB_QUOTA_BYTES` (default `1000000000`)
   - `QUOTA_PROVISIONING_STOP_PCT` (default `75`)
   - `QUOTA_WRITE_PAUSE_PCT` (default `90`)

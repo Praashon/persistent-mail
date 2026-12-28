@@ -13,6 +13,7 @@ import { AppError } from "@/lib/http/errors";
 import { exportInbox } from "@/lib/services/export";
 import {
   type InboxEnv,
+  clearInboxMessages,
   computeEvictionWarning,
   createInbox,
   deleteInbox,
@@ -67,7 +68,10 @@ import {
   DELETE as memberMessageDelete,
   GET as memberMessageGet,
 } from "@/app/api/inboxes/[id]/messages/[messageId]/route";
-import { GET as memberMessagesGet } from "@/app/api/inboxes/[id]/messages/route";
+import {
+  DELETE as memberMessagesClear,
+  GET as memberMessagesGet,
+} from "@/app/api/inboxes/[id]/messages/route";
 import { DELETE as memberInboxDelete, GET as memberInboxGet } from "@/app/api/inboxes/[id]/route";
 import { GET as memberInboxesGet, POST as memberInboxesPost } from "@/app/api/inboxes/route";
 import { GET as ownerExportGet } from "@/app/api/owner/inboxes/[id]/export/route";
@@ -75,7 +79,10 @@ import {
   DELETE as ownerMessageDelete,
   GET as ownerMessageGet,
 } from "@/app/api/owner/inboxes/[id]/messages/[messageId]/route";
-import { GET as ownerMessagesGet } from "@/app/api/owner/inboxes/[id]/messages/route";
+import {
+  DELETE as ownerMessagesClear,
+  GET as ownerMessagesGet,
+} from "@/app/api/owner/inboxes/[id]/messages/route";
 import {
   DELETE as ownerInboxDelete,
   GET as ownerInboxGet,
@@ -478,7 +485,7 @@ describe("inbox lifecycle service and API routes", () => {
     });
   });
 
-  it("lets the owner create 15 inboxes within one hour under default caps and rejects the 16th", async () => {
+  it("lets the owner create 30 inboxes within one hour under default caps and rejects the 31st", async () => {
     const owner = await seedUser(db, { email: "owner@example.test", role: "owner" });
     const env: InboxEnv = {
       ...TEST_ENV,
@@ -486,10 +493,10 @@ describe("inbox lifecycle service and API routes", () => {
       MAX_ACTIVE_INBOXES_GLOBAL: DEFAULT_MAX_ACTIVE_INBOXES_GLOBAL,
     };
     const now = new Date("2026-12-19T10:00:00.000Z");
-    for (let i = 0; i < 15; i += 1) {
+    for (let i = 0; i < 30; i += 1) {
       await createInbox(db, env, owner.id, { now });
     }
-    expect(await listUserInboxes(db, env, owner.id)).toHaveLength(15);
+    expect(await listUserInboxes(db, env, owner.id)).toHaveLength(30);
 
     // Next hour, so the cap is what rejects this one rather than the rate limit.
     await expect(
@@ -497,12 +504,12 @@ describe("inbox lifecycle service and API routes", () => {
     ).rejects.toMatchObject({ status: 409 });
   });
 
-  it("enforces 15/hr inbox_create rate limit per account and 75% DB quota pause", async () => {
+  it("enforces 30/hr inbox_create rate limit per account and 75% DB quota pause", async () => {
     const alice = await seedUser(db, { email: "alice@example.test" });
     const bob = await seedUser(db, { email: "bob@example.test" });
     const now = new Date("2026-12-19T14:00:00.000Z");
 
-    for (let i = 0; i < 15; i += 1) {
+    for (let i = 0; i < 30; i += 1) {
       const inbox = await createInbox(db, TEST_ENV, alice.id, { now });
       // Delete immediately so active cap (5) is never reached.
       await deleteInbox({
@@ -960,6 +967,99 @@ describe("inbox lifecycle service and API routes", () => {
     // A deleted inbox is closed to its own account as well.
     await deleteInbox({ ...as(alice, otherInbox.id), db });
     await expect(getInboxMessages(as(alice, otherInbox.id))).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("clears all messages while the inbox stays active and keeps receiving mail", async () => {
+    const alice = await seedUser(db, { email: "alice@example.test" });
+    const inbox = await createInbox(db, TEST_ENV, alice.id, { localPart: "netflix" });
+    const untouched = await createInbox(db, TEST_ENV, alice.id);
+    const receivedAt = new Date("2026-12-19T12:00:00.000Z");
+    for (const inboxId of [inbox.id, inbox.id, inbox.id, untouched.id]) {
+      await seedMessage(db, { inboxId, receivedAt });
+    }
+    const params = { db, env: TEST_ENV, actorUserId: alice.id, asOwner: false };
+
+    expect(await clearInboxMessages({ ...params, inboxId: inbox.id })).toEqual({
+      cleared: true,
+      inboxId: inbox.id,
+      deletedMessageCount: 3,
+    });
+    const page = await getInboxMessages({ ...params, inboxId: inbox.id });
+    expect(page.messages).toEqual([]);
+    expect(page.inbox).toMatchObject({ status: "active", localPart: "netflix", messageCount: 0 });
+    // Only the chosen inbox is cleared.
+    expect((await getInboxMessages({ ...params, inboxId: untouched.id })).messageCount).toBe(1);
+
+    // Clearing an empty inbox is not an error, and new mail still lands in it.
+    expect(await clearInboxMessages({ ...params, inboxId: inbox.id })).toMatchObject({
+      cleared: true,
+      deletedMessageCount: 0,
+    });
+    await seedMessage(db, { inboxId: inbox.id, receivedAt });
+    expect((await getInboxMessages({ ...params, inboxId: inbox.id })).messageCount).toBe(1);
+
+    // A deleted inbox stays a tombstone and cannot be cleared by its account.
+    await deleteInbox({ ...params, inboxId: untouched.id });
+    await expect(clearInboxMessages({ ...params, inboxId: untouched.id })).rejects.toMatchObject({
+      status: 404,
+      code: "INBOX_NOT_FOUND",
+    });
+  });
+
+  it("limits clearing to the inbox account or the audited owner route", async () => {
+    const owner = await seedUser(db, { email: "owner@example.test", role: "owner" });
+    const alice = await seedUser(db, { email: "alice@example.test" });
+    const bob = await seedUser(db, { email: "bob@example.test" });
+    const inbox = await createInbox(db, TEST_ENV, alice.id);
+    const seed = () =>
+      seedMessage(db, { inboxId: inbox.id, receivedAt: new Date("2026-12-19T12:00:00.000Z") });
+    await seed();
+    await seed();
+    const request = new Request("http://localhost/", { method: "DELETE" });
+    const context = (id = inbox.id) => ({ params: Promise.resolve({ id }) });
+    const remaining = async () =>
+      Number(
+        (
+          await db.query<{ count: number }>(
+            "SELECT COUNT(*)::int AS count FROM messages WHERE inbox_id = $1",
+            [inbox.id],
+          )
+        ).rows[0]?.count,
+      );
+
+    mockSessionState.user = null;
+    expect((await memberMessagesClear(request, context())).status).toBe(401);
+    expect((await ownerMessagesClear(request, context())).status).toBe(401);
+    mockSessionState.user = bob;
+    expect((await memberMessagesClear(request, context())).status).toBe(404);
+    expect((await ownerMessagesClear(request, context())).status).toBe(403);
+    expect(await remaining()).toBe(2);
+
+    mockSessionState.user = owner;
+    // The owner's own member route does not reach other accounts either.
+    expect((await memberMessagesClear(request, context())).status).toBe(404);
+    expect((await ownerMessagesClear(request, context(randomUUID()))).status).toBe(404);
+    const ownerRes = await ownerMessagesClear(request, context());
+    expect(ownerRes.status).toBe(200);
+    expect(ownerRes.headers.get("cache-control")).toBe("no-store");
+    expect(await ownerRes.json()).toEqual({
+      cleared: true,
+      inboxId: inbox.id,
+      deletedMessageCount: 2,
+    });
+    const audit = await db.query<{ target_id: string; metadata_json: Record<string, unknown> }>(
+      "SELECT target_id, metadata_json FROM audit_events WHERE action = 'owner.inbox_messages_cleared'",
+    );
+    expect(audit.rows).toEqual([
+      { target_id: inbox.id, metadata_json: { ownerUserId: alice.id, deletedMessageCount: 2 } },
+    ]);
+
+    await seed();
+    mockSessionState.user = alice;
+    const memberRes = await memberMessagesClear(request, context());
+    expect(memberRes.status).toBe(200);
+    expect(memberRes.headers.get("cache-control")).toBe("no-store");
+    expect(await memberRes.json()).toMatchObject({ deletedMessageCount: 1 });
   });
 
   it("exports JSON and Markdown with metadata-only attachments and enforces 10/min rate limit", async () => {

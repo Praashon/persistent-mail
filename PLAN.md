@@ -4,7 +4,7 @@
 
 Persistent Mail is a receive-only email alias and inbox service for one person: its owner. The owner can keep an address for a long time and read incoming messages across devices by signing back into their account.
 
-**Owner decision, 2026-12-28 — personal mode.** The original plan allowed the owner plus up to 9 invited accounts. The owner replaced that with a single-user deployment: 1 account, 15 active inboxes, a 180-day session that renews while in use, no invite flow, and no Turnstile. The invite tables, services, and owner-side routes remain in the repository but nothing public reaches them. Restoring multi-user access needs a new owner decision.
+**Owner decision, 2026-12-28 — personal mode.** The original plan allowed the owner plus up to 9 invited accounts. The owner replaced that with a single-user deployment: 1 account, 30 active inboxes (raised from 15 the same day), a 180-day session that renews while in use, no invite flow, and no Turnstile. The invite tables, services, and owner-side routes remain in the repository but nothing public reaches them. Restoring multi-user access needs a new owner decision.
 
 The service is private and owner-only. It is not an unlimited public service, is not guaranteed to remain free, and has no uptime or delivery SLA. The owner can inspect all messages, and the sign-in page and privacy notice say so.
 
@@ -24,7 +24,7 @@ These are the initial MVP defaults. Keep limits configurable where useful, but d
 | Area | MVP decision |
 | --- | --- |
 | Audience | Owner only (1 account) |
-| Inbox count | Up to 15 active inboxes |
+| Inbox count | Up to 30 active inboxes |
 | Session | 180 days, renewed about once a day while the app is in use (`SESSION_MAX_AGE_DAYS`, 1–365) |
 | Inbox address | A name the owner chooses (2–64 characters), or a random 26-character Base32 local part with 128 bits of CSPRNG entropy |
 | Address lifetime | No time expiry; stays reserved after deletion and is never reassigned |
@@ -35,7 +35,7 @@ These are the initial MVP defaults. Keep limits configurable where useful, but d
 | Invites | Disabled; the public request and redeem endpoints return 404 |
 | Local deployment | Best effort on free tiers; pause new creation before database storage is exhausted |
 
-The 15-inbox maximum bounds worst-case retained body content to about 94 MiB before database indexes and row overhead. Track actual Neon storage; caps do not guarantee that a provider's total quota will never be reached.
+The 30-inbox maximum bounds worst-case retained body content to about 188 MiB before database indexes and row overhead. Track actual Neon storage; caps do not guarantee that a provider's total quota will never be reached.
 
 ## 3. User and administrator flows
 
@@ -108,6 +108,7 @@ Reserved names such as `hi` rely on their own Cloudflare routing rules, which ta
 - Inbox and message endpoints require a valid session and account ownership checks. Owner reads use a distinct audited path.
 - Fetch a bounded page of messages and sanitize content on the server; do not return attachment bytes.
 - Offer JSON and Markdown export, plus per-message and per-inbox deletion. Explain that deleted addresses are not reused.
+- Offer "Clear messages" on an active inbox: after confirmation it permanently deletes every message in it, while the address stays active and keeps receiving mail. The owner-panel version is audit-logged.
 - Provide manual refresh and an opt-in burst mode polling every 5 seconds for at most 90 seconds, then stop automatically.
 - Warn at 90 messages that the next incoming message will evict the oldest. Automatic eviction still occurs when the 101st message arrives, whether or not the user is online.
 
@@ -131,7 +132,7 @@ The invite tables stay in the schema so personal mode needs no migration; nothin
 
 Normalize address local parts to lowercase before insert and lookup. Enforce uniqueness in Postgres rather than relying on random probability; retry a random-address collision at most five times, then return a safe temporary error. Lock the singleton service-state row and owner row when creating accounts/inboxes so global and per-account caps remain correct under concurrency. Lock the inbox row before inserting and trimming messages so concurrent deliveries cannot exceed the retention cap.
 
-Use these initial fixed-window limits: at most 15 inbox creation attempts per account per hour (with the 15-active-inbox cap still enforced); at most 10 exports per account per minute; at most 60 owner-panel mutations per minute. Expire rate-limit buckets after 48 hours and clean them in the daily housekeeping job.
+Use these initial fixed-window limits: at most 30 inbox creation attempts per account per hour (with the 30-active-inbox cap still enforced); at most 10 exports per account per minute; at most 60 owner-panel mutations per minute. Expire rate-limit buckets after 48 hours and clean them in the daily housekeeping job.
 
 ## 6. Storage and provider limits
 
@@ -169,7 +170,7 @@ Required checks before calling implementation complete:
 - Only the configured owner can sign in; every other Google account is rejected, including any user row left over from invite mode. Owner access produces audit events.
 - `/api/invite-requests` and `/api/invites/redeem` return 404.
 - The session lasts `SESSION_MAX_AGE_DAYS` and renews while the app is in use. A temporary database failure during renewal does not sign the owner out.
-- At 100 messages, insertion of the 101st keeps exactly the newest 100. Export, delete, and warning-at-90 behavior work.
+- At 100 messages, insertion of the 101st keeps exactly the newest 100. Export, delete, clear, and warning-at-90 behavior work. Clearing keeps the inbox active and never touches another inbox.
 - Webhook rejects invalid signature, stale timestamp, replayed nonce, oversized body, unknown recipient, malformed request, and unauthorized method.
 - Simulated webhook/database outage produces a retryable failure. Re-delivery after commit may produce a duplicate but cannot silently discard an uncommitted message.
 - MIME fixtures cover plain text, HTML, multipart, malformed headers, attachment metadata, and 2 MiB boundary behavior.
@@ -192,8 +193,8 @@ Document these variables in `.env.example` with placeholder values only:
 - `SESSION_MAX_AGE_DAYS` (default 180, allowed 1–365)
 - `TURNSTILE_SECRET_KEY` and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (optional; unused in personal mode)
 - `MAX_ACCOUNTS` (default 1)
-- `MAX_INBOXES_PER_ACCOUNT` (default 15)
-- `MAX_ACTIVE_INBOXES_GLOBAL` (default 15)
+- `MAX_INBOXES_PER_ACCOUNT` (default 30)
+- `MAX_ACTIVE_INBOXES_GLOBAL` (default 30)
 - `MAX_MESSAGES_PER_INBOX` (default 100)
 - `MAX_RAW_EMAIL_BYTES` (default 2 MiB)
 - `MAX_STORED_BODY_BYTES` (default 64 KiB)

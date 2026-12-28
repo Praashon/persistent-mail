@@ -17,7 +17,8 @@ Last updated: 2026-12-28. Status: **deployed and live-verified**.
 
 ## What changed for personal mode
 
-- Defaults: 1 account, 15 active inboxes (per account and global), 15 inbox creations per hour.
+- Defaults: 1 account, 30 active inboxes (per account and global), 30 inbox creations per hour. A
+  value set in Vercel or `.env.local` overrides these.
 - Sessions last `SESSION_MAX_AGE_DAYS` (default 180, 1–365). `SessionKeepalive` in the site header
   calls `/api/auth/session` when the last renewal is more than 24 hours old.
 - A database failure during renewal keeps the session. Auth.js would otherwise delete the cookie.
@@ -38,6 +39,11 @@ Last updated: 2026-12-28. Status: **deployed and live-verified**.
 - `hi`, `postmaster`, `abuse`, and `mailer-daemon` are reserved (`RESERVED_LOCAL_PARTS`).
 - Active and deleted names both return `409 ADDRESS_ALREADY_TAKEN`; deleted names are never reused.
 - The repository's Email Worker and webhook already accept these names.
+
+## Clear messages
+
+`DELETE /api/inboxes/[id]/messages` (and the audited `/api/owner/...` version) permanently deletes every
+message in an inbox. The inbox stays active. Deleting an inbox still leaves a permanent tombstone.
 
 ## Performance
 

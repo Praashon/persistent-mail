@@ -118,18 +118,18 @@ describe.skipIf(!testDatabaseUrl)("concurrent inbox lifecycle (Postgres)", () =>
     const userId = await seedUser("rl-conc");
     const env: InboxEnv = {
       ...baseEnv,
-      MAX_INBOXES_PER_ACCOUNT: 20,
+      MAX_INBOXES_PER_ACCOUNT: 40,
       MAX_ACTIVE_INBOXES_GLOBAL: 500,
     };
 
     const results = await Promise.allSettled(
-      Array.from({ length: 18 }, () => createInbox(db, env, userId)),
+      Array.from({ length: 33 }, () => createInbox(db, env, userId)),
     );
 
     const fulfilled = results.filter((r) => r.status === "fulfilled");
     const rejected = results.filter((r) => r.status === "rejected");
 
-    expect(fulfilled).toHaveLength(15);
+    expect(fulfilled).toHaveLength(30);
     expect(rejected).toHaveLength(3);
     for (const failure of rejected) {
       expect(failure.reason).toBeInstanceOf(AppError);

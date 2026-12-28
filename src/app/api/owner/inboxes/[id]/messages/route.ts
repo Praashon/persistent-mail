@@ -3,7 +3,7 @@ import { requireOwner } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
 import { getEnv } from "@/lib/env";
 import { AppError, jsonErrorResponse } from "@/lib/http/errors";
-import { getInboxMessages } from "@/lib/services/inboxes";
+import { clearInboxMessages, getInboxMessages } from "@/lib/services/inboxes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,6 +41,27 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
     });
 
     return Response.json(page, {
+      status: 200,
+      headers: { "Cache-Control": "no-store" },
+    });
+  } catch (err) {
+    return jsonErrorResponse(err);
+  }
+}
+
+export async function DELETE(_request: Request, context: RouteContext): Promise<Response> {
+  try {
+    const owner = await requireOwner();
+    const { id } = await context.params;
+    const result = await clearInboxMessages({
+      db: getDb(),
+      env: getEnv(),
+      inboxId: id,
+      actorUserId: owner.id,
+      asOwner: true,
+    });
+
+    return Response.json(result, {
       status: 200,
       headers: { "Cache-Control": "no-store" },
     });

@@ -153,6 +153,12 @@ export interface DeleteMessageResult {
   inboxId: string;
 }
 
+export interface ClearInboxMessagesResult {
+  cleared: true;
+  inboxId: string;
+  deletedMessageCount: number;
+}
+
 export interface DeleteInboxResult {
   deleted: true;
   id: string;
@@ -1079,6 +1085,72 @@ export async function deleteMessage(params: {
       id: validMessageId,
       inboxId: validInboxId,
     };
+  });
+}
+
+/** Deletes every message in an inbox. The inbox stays active and keeps receiving mail. */
+export async function clearInboxMessages(params: {
+  db: DbClient;
+  env: InboxEnv;
+  inboxId: string;
+  actorUserId: string;
+  asOwner: boolean;
+}): Promise<ClearInboxMessagesResult> {
+  const validInboxId = assertValidUuid(params.inboxId, "inbox");
+  const validActorUserId = assertValidUuid(params.actorUserId, "user");
+
+  if (!params.asOwner) {
+    // One statement checks access and deletes, and still tells "empty" apart from "not yours".
+    const result = await params.db.query<{ found: number; deleted: number }>(
+      `
+        WITH target AS (
+          SELECT id FROM inboxes WHERE id = $1 AND user_id = $2 AND status = 'active'
+        ),
+        cleared AS (
+          DELETE FROM messages WHERE inbox_id IN (SELECT id FROM target) RETURNING 1
+        )
+        SELECT
+          (SELECT COUNT(*)::int FROM target) AS found,
+          (SELECT COUNT(*)::int FROM cleared) AS deleted
+      `,
+      [validInboxId, validActorUserId],
+    );
+    const row = result.rows[0];
+    if (!row || Number(row.found) === 0) {
+      throw new AppError(404, "INBOX_NOT_FOUND", "Inbox not found.");
+    }
+    return {
+      cleared: true,
+      inboxId: validInboxId,
+      deletedMessageCount: Number(row.deleted),
+    };
+  }
+
+  return params.db.withTransaction(async (tx) => {
+    const inboxResult = await tx.query<{ user_id: string }>(
+      "SELECT user_id FROM inboxes WHERE id = $1 FOR UPDATE",
+      [validInboxId],
+    );
+    const inboxRow = inboxResult.rows[0];
+    if (!inboxRow) {
+      throw new AppError(404, "INBOX_NOT_FOUND", "Inbox not found.");
+    }
+
+    const deleted = await tx.query("DELETE FROM messages WHERE inbox_id = $1", [validInboxId]);
+    const deletedMessageCount = deleted.rowCount ?? 0;
+
+    await recordAuditEvent(tx, {
+      actorUserId: validActorUserId,
+      action: "owner.inbox_messages_cleared",
+      targetType: "inbox",
+      targetId: validInboxId,
+      metadata: {
+        ownerUserId: inboxRow.user_id,
+        deletedMessageCount,
+      },
+    });
+
+    return { cleared: true, inboxId: validInboxId, deletedMessageCount };
   });
 }
 
