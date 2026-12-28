@@ -13,7 +13,7 @@ const items = [
 export function OwnerNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Owner control panel" className="flex gap-1 overflow-x-auto pb-1">
+    <nav aria-label="Owner control panel" className="flex gap-2 overflow-x-auto p-1 -m-1">
       {items.map((item) => {
         const active =
           item.href === "/owner" ? pathname === "/owner" : pathname.startsWith(item.href);
@@ -22,10 +22,10 @@ export function OwnerNav() {
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`cairn-btn rounded-[6px] px-3 py-2 text-[14px] font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+            className={`pm-btn rounded-full border px-4 py-1.5 text-[13px] font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
               active
-                ? "bg-secondary text-on-secondary shadow-violet"
-                : "bg-surface-container text-ink-muted hover:bg-surface-high hover:text-ink"
+                ? "border-primary bg-primary text-on-primary"
+                : "bg-surface-lowest text-ink-muted hover:border-primary hover:text-ink"
             }`}
           >
             {item.label}

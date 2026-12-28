@@ -1,20 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Alata, Instrument_Sans, Source_Code_Pro } from "next/font/google";
+import { Poppins, Source_Code_Pro } from "next/font/google";
 import type { ReactNode } from "react";
 import { ToastProvider } from "@/components/ui/toast";
 import "./globals.css";
 
-const alata = Alata({
-  weight: "400",
+const poppins = Poppins({
+  weight: ["400", "500", "600", "700"],
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-alata",
-});
-
-const instrumentSans = Instrument_Sans({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-instrument-sans",
+  variable: "--font-poppins",
 });
 
 const sourceCodePro = Source_Code_Pro({
@@ -34,7 +28,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#fcf8ff",
+  themeColor: "#fdf9f3",
 };
 
 /**
@@ -48,7 +42,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${alata.variable} ${instrumentSans.variable} ${sourceCodePro.variable}`}
+      className={`${poppins.variable} ${sourceCodePro.variable}`}
     >
       <head>
         {/* Static constant script (no user or email content). */}
@@ -57,7 +51,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-screen bg-surface font-sans text-ink antialiased">
         <a
           href="#main"
-          className="sr-only rounded-[6px] bg-primary px-4 py-2 text-on-primary focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100]"
+          className="sr-only rounded-lg bg-primary px-4 py-2 text-on-primary focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100]"
         >
           Skip to content
         </a>

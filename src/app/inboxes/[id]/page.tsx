@@ -36,21 +36,17 @@ export default async function InboxDetailPage({ params }: { params: Promise<{ id
   }
 
   return (
-    <div className="min-h-screen bg-surface">
-      <SiteHeader user={guard.user} wide />
-      <main id="main" className="mx-auto max-w-[1440px] px-4 py-6 sm:px-8">
-        <InboxWorkspace
-          mode="member"
-          initialInboxes={inboxes}
-          initialInboxId={id}
-          mailDomain={env.MAIL_DOMAIN}
-          maxInboxesPerAccount={env.MAX_INBOXES_PER_ACCOUNT}
-          maxActiveInboxesGlobal={env.MAX_ACTIVE_INBOXES_GLOBAL}
-          maxMessagesPerInbox={env.MAX_MESSAGES_PER_INBOX}
-          apiBase="/api/inboxes"
-          routeBase="/inboxes"
-        />
-      </main>
-    </div>
+    <InboxWorkspace
+      mode="member"
+      initialInboxes={inboxes}
+      initialInboxId={id}
+      isOwner={guard.user.role === "owner"}
+      mailDomain={env.MAIL_DOMAIN}
+      maxInboxesPerAccount={env.MAX_INBOXES_PER_ACCOUNT}
+      maxActiveInboxesGlobal={env.MAX_ACTIVE_INBOXES_GLOBAL}
+      maxMessagesPerInbox={env.MAX_MESSAGES_PER_INBOX}
+      apiBase="/api/inboxes"
+      routeBase="/inboxes"
+    />
   );
 }

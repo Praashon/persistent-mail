@@ -121,13 +121,13 @@ export function InvitesClient() {
         <section
           role="alert"
           aria-labelledby="one-time-code-heading"
-          className="cairn-pop rounded-[14px] bg-warning p-5 text-on-warning shadow-lift"
+          className="pm-pop rounded-2xl bg-secondary p-5 text-on-secondary shadow-lift"
         >
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2
                 id="one-time-code-heading"
-                className="font-display text-[20px] leading-6 tracking-[-0.2px]"
+                className="font-display font-semibold text-[20px] leading-6 tracking-[-0.2px]"
               >
                 Copy this single-use invite code now
               </h2>
@@ -141,14 +141,14 @@ export function InvitesClient() {
               type="button"
               onClick={() => setCreatedInvite(null)}
               aria-label="Dismiss one-time invite code"
-              className="rounded-[6px] p-1 text-on-warning opacity-80 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="rounded-lg p-1 text-on-secondary opacity-80 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               <X aria-hidden="true" className="h-5 w-5" />
             </button>
           </div>
 
           <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <code className="block flex-1 overflow-x-auto rounded-[6px] bg-surface-lowest px-4 py-3 font-mono text-[15px] font-semibold tracking-[0.5px] text-ink select-all">
+            <code className="block flex-1 overflow-x-auto rounded-lg bg-surface-lowest px-4 py-3 font-mono text-[15px] font-semibold tracking-[0.5px] text-ink select-all">
               {createdInvite.rawCode}
             </code>
             <CopyButton
@@ -182,7 +182,7 @@ export function InvitesClient() {
 
       <section
         aria-label="Invite codes"
-        className="cairn-enter overflow-hidden rounded-[14px] bg-surface-lowest shadow-soft"
+        className="pm-enter overflow-hidden rounded-2xl bg-surface-lowest border shadow-soft"
       >
         {loading && invites.length === 0 ? (
           <div className="px-6 py-12 text-center text-[14px] text-ink-muted">
@@ -190,10 +190,10 @@ export function InvitesClient() {
           </div>
         ) : invites.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-14 text-center">
-            <span className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-[10px] bg-surface-container text-primary">
+            <span className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-surface-container text-primary">
               <KeyRound aria-hidden="true" className="h-6 w-6" />
             </span>
-            <p className="font-display text-[18px] text-ink">No invite codes yet</p>
+            <p className="font-display font-semibold text-[18px] text-ink">No invite codes yet</p>
             <p className="mt-1 max-w-[420px] text-[14px] text-ink-muted">
               Generate a single-use code when you are ready to invite someone, then share it
               privately out-of-band.
@@ -257,7 +257,7 @@ export function InvitesClient() {
                           Revoke
                         </Button>
                       ) : (
-                        <span className="text-[12px] text-outline">—</span>
+                        <span className="text-[12px] text-ink-muted">—</span>
                       )}
                     </td>
                   </tr>

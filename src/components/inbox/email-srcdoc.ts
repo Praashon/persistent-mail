@@ -4,11 +4,11 @@
  * Never loads scripts, forms, images, fonts, or external stylesheets.
  */
 export function buildEmailSrcDoc(sanitizedHtml: string, dark = false): string {
-  const bg = dark ? "#1b1b20" : "#ffffff";
-  const fg = dark ? "#e4e1e9" : "#1b1b20";
-  const muted = dark ? "#b9cacb" : "#3b494b";
-  const link = dark ? "#dbfcff" : "#006970";
-  const quoteBg = dark ? "#2a292f" : "#f0ecf4";
+  const bg = dark ? "#0f0e0b" : "#ffffff";
+  const fg = dark ? "#e6e2dc" : "#1c1c18";
+  const muted = dark ? "#c1c8c2" : "#414844";
+  const link = dark ? "#a5d0b9" : "#1b4332";
+  const quoteBg = dark ? "#2b2a26" : "#f1ede7";
   const csp = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none';";
 
   return `<!doctype html>

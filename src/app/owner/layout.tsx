@@ -20,9 +20,9 @@ export default async function OwnerLayout({ children }: { children: ReactNode })
   return (
     <>
       <SiteHeader user={guard.user} wide />
-      <div className="bg-surface-low">
+      <div className="border-b bg-surface-low">
         <div className="mx-auto flex max-w-[1400px] flex-col gap-3 px-4 py-4 sm:px-8">
-          <p className="text-[12px] font-semibold tracking-[0.6px] text-secondary uppercase">
+          <p className="text-[12px] font-medium text-secondary">
             Owner control panel · every action is enforced server-side and audit-logged
           </p>
           <OwnerNav />

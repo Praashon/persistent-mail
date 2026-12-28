@@ -140,15 +140,15 @@ export function RequestsClient() {
       ) : null}
 
       {loading && requests.length === 0 ? (
-        <div className="rounded-[14px] bg-surface-lowest px-6 py-12 text-center text-[14px] text-ink-muted shadow-soft">
+        <div className="rounded-2xl bg-surface-lowest px-6 py-12 text-center text-[14px] text-ink-muted border shadow-soft">
           Loading invite requests…
         </div>
       ) : requests.length === 0 ? (
-        <div className="cairn-enter flex flex-col items-center rounded-[14px] bg-surface-lowest px-6 py-14 text-center shadow-soft">
-          <span className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-[10px] bg-surface-container text-primary">
+        <div className="pm-enter flex flex-col items-center rounded-2xl bg-surface-lowest px-6 py-14 text-center border shadow-soft">
+          <span className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-surface-container text-primary">
             <UserCheck aria-hidden="true" className="h-6 w-6" />
           </span>
-          <p className="font-display text-[18px] text-ink">No invite requests</p>
+          <p className="font-display font-semibold text-[18px] text-ink">No invite requests</p>
           <p className="mt-1 max-w-[440px] text-[14px] text-ink-muted">
             Submissions from the public Request an invite form will appear here for review.
           </p>
@@ -160,7 +160,7 @@ export function RequestsClient() {
             return (
               <li
                 key={request.id}
-                className="cairn-enter rounded-[14px] bg-surface-lowest p-5 shadow-soft"
+                className="pm-enter rounded-2xl bg-surface-lowest p-5 border shadow-soft"
                 style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
               >
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -168,7 +168,7 @@ export function RequestsClient() {
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone={statusTone(request.status)}>{request.status}</Badge>
                       <Badge tone="neutral">{request.contactMethod}</Badge>
-                      <span className="font-mono text-[12px] text-outline" title={request.id}>
+                      <span className="font-mono text-[12px] text-ink-muted" title={request.id}>
                         {shortId(request.id)}
                       </span>
                     </div>
@@ -178,7 +178,7 @@ export function RequestsClient() {
                     </p>
 
                     {request.note ? (
-                      <div className="rounded-[10px] bg-surface-low px-3.5 py-2.5">
+                      <div className="rounded-xl bg-surface-low px-3.5 py-2.5">
                         <p className="text-[11px] font-semibold tracking-[0.4px] text-ink-muted uppercase">
                           Note (plain text)
                         </p>

@@ -4,15 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
-  Download,
+  Dices,
   Inbox,
-  LayoutGrid,
+  LogOut,
+  Mail,
   Paperclip,
-  Plus,
   Radio,
   RefreshCw,
-  Shield,
-  ShieldAlert,
+  ShieldCheck,
   Trash2,
 } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
@@ -22,14 +21,17 @@ import type {
   MessageSummary,
   PaginatedMessages,
 } from "@/lib/services/inboxes";
+import { signOutAction } from "@/components/auth/actions";
+import { SessionKeepalive } from "@/components/auth/session-keepalive";
+import { BrandLink } from "@/components/brand";
 import { MessageDetailPane } from "@/components/inbox/message-detail";
 import { hasSeparateEmail, parseSenderDisplay } from "@/components/inbox/sender-utils";
-import { Button, buttonClass, inputClass, labelClass } from "@/components/ui/button";
-import { CharacterStage } from "@/components/ui/character-stage";
+import { Button, buttonClass } from "@/components/ui/button";
 import { apiFetch, errorMessage, formatRelative } from "@/components/ui/client-utils";
 import { copyText, CopyButton } from "@/components/ui/copy-button";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { Badge, Notice } from "@/components/ui/notice";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useToast } from "@/components/ui/toast";
 
 const VIEW_STORAGE_KEY = "pm-inbox-view";
@@ -38,11 +40,17 @@ const BURST_INTERVAL_MS = 5_000;
 
 type ViewMode = "minimal" | "security";
 
+const utilityLink =
+  "rounded-lg underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+const emptyIcon =
+  "flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-container text-on-primary-container";
+
 export function InboxWorkspace({
   mode,
   initialInboxes,
   initialInboxId,
   mailDomain,
+  isOwner = false,
   maxInboxesPerAccount,
   maxActiveInboxesGlobal,
   maxMessagesPerInbox,
@@ -54,6 +62,8 @@ export function InboxWorkspace({
   initialInboxId?: string;
   /** Shown beside the name field; only member mode can create inboxes. */
   mailDomain?: string;
+  /** Shows links to the owner panel; its routes enforce the role on the server. */
+  isOwner?: boolean;
   maxInboxesPerAccount: number;
   maxActiveInboxesGlobal: number;
   maxMessagesPerInbox: number;
@@ -379,481 +389,497 @@ export function InboxWorkspace({
   const activeCount = inboxes.filter((item) => item.status === "active").length;
   const atAccountCap = mode === "member" && activeCount >= maxInboxesPerAccount;
 
+  const isMember = mode === "member";
+  const Bar = isMember ? "header" : "div";
+  const Body = isMember ? "main" : "div";
+  const createDisabled = creating || atAccountCap;
+
   return (
-    <div className="flex flex-col gap-4">
-      {mode === "owner" ? (
-        <Notice tone="owner" title="Owner Inspection Mode">
-          <span className="flex items-center gap-2">
-            <ShieldAlert aria-hidden="true" className="h-4 w-4 shrink-0" />
-            All reads, exports, and deletions in this view use the audited owner routes and are
-            recorded in the audit log.
-          </span>
-        </Notice>
-      ) : null}
+    <div
+      className={
+        isMember
+          ? "flex min-h-dvh flex-col bg-surface lg:h-dvh lg:min-h-[640px]"
+          : "flex flex-col overflow-hidden rounded-2xl border bg-surface shadow-soft lg:h-[80dvh] lg:min-h-[640px]"
+      }
+    >
+      {isMember ? <SessionKeepalive /> : null}
+
+      <Bar className="shrink-0 border-b bg-surface-lowest">
+        <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+          {isMember ? (
+            <>
+              <div className="basis-[calc(100%-8rem)] xl:basis-auto xl:border-r xl:pr-4">
+                <BrandLink />
+              </div>
+
+              <form
+                onSubmit={handleCustomSubmit}
+                noValidate
+                className="group/create relative order-3 flex w-full flex-wrap items-center gap-2 sm:flex-nowrap md:max-w-[480px] xl:order-none xl:w-auto xl:flex-1 xl:max-w-[440px]"
+              >
+                <label htmlFor="custom-local-part" className="sr-only">
+                  New address name
+                </label>
+                <div className="flex h-9 min-w-0 flex-1 basis-full items-center rounded-xl border bg-surface-low has-[:focus-visible]:border-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-primary">
+                  <input
+                    ref={customNameRef}
+                    id="custom-local-part"
+                    type="text"
+                    value={customName}
+                    onChange={(event) => {
+                      setCustomName(event.target.value);
+                      setCreateError(null);
+                    }}
+                    maxLength={64}
+                    placeholder={
+                      atAccountCap ? `${maxInboxesPerAccount}-inbox limit` : "shop, github, etc."
+                    }
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    readOnly={creating}
+                    disabled={atAccountCap}
+                    aria-invalid={createError ? true : undefined}
+                    aria-describedby="custom-local-part-domain custom-local-part-hint"
+                    className="h-full w-full min-w-0 bg-transparent pl-3 font-mono text-[13px] text-ink outline-none placeholder:font-sans placeholder:text-[12px] placeholder:text-ink-muted disabled:cursor-not-allowed"
+                  />
+                  <span
+                    id="custom-local-part-domain"
+                    className="max-w-[60%] shrink-0 truncate pr-2.5 pl-1.5 font-mono text-[11px] text-ink-muted"
+                  >
+                    @{mailDomain}
+                  </span>
+                </div>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  disabled={createDisabled}
+                  className="h-9 flex-1 sm:flex-none"
+                >
+                  {creating ? "Creating…" : "Create"}
+                </Button>
+                <Button
+                  variant="soft"
+                  size="sm"
+                  onClick={() => handleCreateInbox()}
+                  disabled={createDisabled}
+                  aria-label="Create a random address"
+                  className="h-9 flex-1 sm:flex-none"
+                >
+                  <Dices aria-hidden="true" className="h-3.5 w-3.5" />
+                  Random
+                </Button>
+                {/* Overlaid so hints and errors never move the layout. */}
+                <p
+                  id="custom-local-part-hint"
+                  className={`pointer-events-none absolute top-full left-0 z-20 mt-1.5 max-w-full rounded-xl border px-3 py-2 text-[12px] leading-[17px] shadow-lift ${
+                    createError
+                      ? "border-error/30 bg-error-container text-on-error-container"
+                      : `invisible bg-surface-lowest text-ink-muted ${customName ? "group-focus-within/create:visible" : ""}`
+                  }`}
+                >
+                  {createError ??
+                    (atAccountCap
+                      ? `You have reached the ${maxInboxesPerAccount}-inbox limit. Delete one to create another.`
+                      : "2–64 letters, numbers, dots, hyphens, or underscores. Deleted names cannot be reused.")}
+                </p>
+              </form>
+            </>
+          ) : (
+            <p className="flex items-center gap-2 text-[13px] font-medium text-secondary">
+              <ShieldCheck aria-hidden="true" className="h-4 w-4 shrink-0" />
+              Owner inspection: reads, exports, and deletions here are audit-logged.
+            </p>
+          )}
+
+          <div className="order-4 flex flex-wrap items-center gap-2 xl:order-none xl:ml-auto">
+            <div
+              role="group"
+              aria-label="View mode"
+              className="inline-flex rounded-full border bg-surface-container p-0.5"
+            >
+              {(["minimal", "security"] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setAndPersistViewMode(option)}
+                  aria-pressed={viewMode === option}
+                  className={`pm-btn h-7 rounded-full px-3 text-[12px] font-medium capitalize focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                    viewMode === option
+                      ? "bg-primary text-on-primary"
+                      : "text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+            {selectedInbox ? (
+              <>
+                <a
+                  href={`${apiBase}/${selectedInbox.id}/export?format=json`}
+                  className={buttonClass("tonal", "sm")}
+                >
+                  Export JSON
+                </a>
+                <a
+                  href={`${apiBase}/${selectedInbox.id}/export?format=markdown`}
+                  className={buttonClass("tonal", "sm")}
+                >
+                  Export MD
+                </a>
+                {selectedInbox.status === "active" ? (
+                  <Button
+                    variant="dangerSoft"
+                    size="sm"
+                    disabled={deletingInbox}
+                    onClick={() => setConfirmDeleteInbox(true)}
+                  >
+                    <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                    Delete Inbox
+                  </Button>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+
+          {isMember ? (
+            <div className="order-2 ml-auto flex items-center gap-2 xl:order-none xl:ml-0">
+              {isOwner ? (
+                <Link
+                  href="/owner"
+                  aria-label="Owner panel"
+                  title="Owner panel"
+                  className={buttonClass("tonal", "icon")}
+                >
+                  <ShieldCheck aria-hidden="true" className="h-4 w-4" />
+                </Link>
+              ) : null}
+              <ThemeToggle />
+              <form action={signOutAction}>
+                <button
+                  type="submit"
+                  aria-label="Sign out"
+                  title="Sign out"
+                  className={buttonClass("tonal", "icon")}
+                >
+                  <LogOut aria-hidden="true" className="h-4 w-4" />
+                </button>
+              </form>
+            </div>
+          ) : null}
+        </div>
+
+        {selectedInbox ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t bg-surface-low px-4 py-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span
+                aria-hidden="true"
+                className={`h-2.5 w-2.5 shrink-0 rounded-full ${selectedInbox.status === "active" ? "bg-primary" : "bg-error"}`}
+              />
+              <span className="text-[12px] font-medium text-ink-muted">
+                {selectedInbox.status === "active"
+                  ? "Active Address"
+                  : "Deleted address, never reused"}
+              </span>
+              <span className="rounded-2xl bg-primary-container px-3.5 py-1 font-mono text-[13px] font-medium break-all text-on-primary-container">
+                {selectedInbox.address}
+              </span>
+              {evictionWarning && selectedInbox.status === "active" ? (
+                <span
+                  role="status"
+                  className="inline-flex items-center gap-1.5 rounded-2xl bg-secondary-container px-3 py-1 text-[12px] font-medium text-on-secondary-container"
+                >
+                  <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  {messageCount >= maxMessagesPerInbox
+                    ? "Full: the next email removes the oldest"
+                    : `Nearly full: past ${maxMessagesPerInbox}, the oldest is removed`}
+                </span>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <CopyButton
+                value={selectedInbox.address}
+                label="Copy (C)"
+                copiedMessage="Inbox address copied"
+              />
+              <Button
+                variant="tonal"
+                size="sm"
+                onClick={() => void fetchMessages(selectedInbox.id)}
+                disabled={loadingList}
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={`h-3.5 w-3.5 ${loadingList ? "animate-spin" : ""}`}
+                />
+                Refresh (R)
+              </Button>
+              {selectedInbox.status === "active" ? (
+                burstSecondsLeft > 0 ? (
+                  <Button variant="secondary" size="sm" onClick={stopBurst}>
+                    <span
+                      aria-hidden="true"
+                      className="pm-pulse-dot h-2 w-2 rounded-full bg-on-secondary"
+                    />
+                    <span className="tabular-nums">Stop ({burstSecondsLeft}s)</span>
+                  </Button>
+                ) : (
+                  <Button variant="primary" size="sm" onClick={startBurst}>
+                    <Radio aria-hidden="true" className="h-3.5 w-3.5" />
+                    Wait for mail
+                  </Button>
+                )
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+      </Bar>
 
       {workspaceError ? (
-        <Notice tone="error" role="alert">
+        <Notice tone="error" role="alert" className="mx-4 mt-3 shrink-0">
           {workspaceError}
         </Notice>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Left rail: inbox list */}
+      <Body
+        id={isMember ? "main" : undefined}
+        className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[200px_300px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[220px_360px_minmax(0,1fr)]"
+      >
+        {isMember ? <h1 className="sr-only">Your inboxes</h1> : null}
+
+        {/* Left rail: a scrolling row on small screens, a column on large ones. */}
         <aside
           aria-label="Inboxes"
-          className="flex flex-col gap-3 rounded-[14px] bg-surface-low p-4 shadow-soft lg:col-span-3"
+          className="flex min-w-0 flex-col gap-2 border-b bg-surface-low p-3 lg:border-r lg:border-b-0"
         >
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-1.5 text-[14px] font-semibold text-ink">
-              <Inbox aria-hidden="true" className="h-4 w-4 text-primary" />
-              {mode === "owner" ? "All inboxes" : "Your inboxes"}
-            </h2>
-            <Badge tone={atAccountCap ? "warning" : "neutral"}>
-              {mode === "owner"
-                ? `${activeCount}/${maxActiveInboxesGlobal}`
-                : `${activeCount}/${maxInboxesPerAccount}`}
-            </Badge>
-          </div>
-
-          {mode === "member" ? (
-            <form onSubmit={handleCustomSubmit} noValidate className="flex flex-col gap-2">
-              <label htmlFor="custom-local-part" className={labelClass}>
-                New address
-              </label>
-              <div>
-                <input
-                  ref={customNameRef}
-                  id="custom-local-part"
-                  type="text"
-                  value={customName}
-                  onChange={(event) => {
-                    setCustomName(event.target.value);
-                    setCreateError(null);
-                  }}
-                  maxLength={64}
-                  placeholder="netflix, github, shopping…"
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  readOnly={creating}
-                  disabled={atAccountCap}
-                  aria-invalid={createError ? true : undefined}
-                  aria-describedby="custom-local-part-domain custom-local-part-hint"
-                  className={`${inputClass} bg-surface-lowest font-mono`}
-                />
-                <p
-                  id="custom-local-part-domain"
-                  className="mt-1 font-mono text-[12px] break-all text-ink-muted"
-                >
-                  @{mailDomain}
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="md"
-                  disabled={creating || atAccountCap}
-                  className="flex-1"
-                >
-                  <Plus aria-hidden="true" className="h-4 w-4" />
-                  {creating ? "Creating…" : "Create"}
-                </Button>
-                <Button
-                  variant="tonal"
-                  size="md"
-                  onClick={() => handleCreateInbox()}
-                  disabled={creating || atAccountCap}
-                  aria-label="Create a random address"
-                >
-                  Random
-                </Button>
-              </div>
-              <p
-                id="custom-local-part-hint"
-                className={`text-[12px] leading-[17px] ${createError ? "font-semibold text-error" : "text-ink-muted"}`}
-              >
-                {createError ??
-                  (atAccountCap
-                    ? `You have reached the ${maxInboxesPerAccount}-inbox limit. Delete one to create another.`
-                    : "2–64 letters, numbers, dots, hyphens, or underscores. Deleted names cannot be reused.")}
-              </p>
-            </form>
-          ) : null}
-
-          <div className="flex flex-col gap-1.5">
-            {inboxes.length === 0 ? (
-              <p className="rounded-[10px] bg-surface-lowest p-3 text-[13px] text-ink-muted">
-                No inboxes yet.
-              </p>
-            ) : (
-              inboxes.map((inbox) => {
+          <h2 className="px-1 text-[12px] font-medium text-ink-muted">
+            Inboxes ({activeCount} / {isMember ? maxInboxesPerAccount : maxActiveInboxesGlobal})
+          </h2>
+          {inboxes.length === 0 ? (
+            <p className="px-1 text-[13px] text-ink-muted">No inboxes yet.</p>
+          ) : (
+            <ul className="-m-1 flex gap-1.5 overflow-x-auto p-1 lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto">
+              {inboxes.map((inbox) => {
                 const active = inbox.id === selectedInboxId;
                 return (
-                  <Link
-                    key={inbox.id}
-                    href={`${routeBase}/${inbox.id}`}
-                    onClick={() => setSelectedInboxId(inbox.id)}
-                    className={`cairn-btn flex flex-col gap-1 rounded-[10px] px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                      active
-                        ? "bg-primary text-on-primary shadow-teal"
-                        : "bg-surface-lowest text-ink hover:bg-surface-container"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate font-mono text-[12px] font-medium">
-                        {inbox.localPart}
+                  <li key={inbox.id} className="max-w-[240px] shrink-0 lg:max-w-none">
+                    <Link
+                      href={`${routeBase}/${inbox.id}`}
+                      onClick={() => setSelectedInboxId(inbox.id)}
+                      aria-current={active ? "page" : undefined}
+                      title={inbox.address}
+                      className={`pm-btn block rounded-xl border px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ${
+                        active
+                          ? "border-primary bg-surface-lowest text-primary"
+                          : "border-transparent text-ink-muted hover:bg-surface-container hover:text-ink"
+                      }`}
+                    >
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="min-w-0 truncate font-mono text-[12px] font-medium">
+                          {inbox.localPart}
+                        </span>
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${
+                            inbox.status === "deleted"
+                              ? "bg-error-container text-on-error-container"
+                              : inbox.evictionWarning
+                                ? "bg-secondary-container text-on-secondary-container"
+                                : active
+                                  ? "bg-primary-container text-on-primary-container"
+                                  : "bg-surface-high text-ink-muted"
+                          }`}
+                        >
+                          {inbox.status === "deleted"
+                            ? "deleted"
+                            : `${inbox.messageCount}/${inbox.maxMessages}`}
+                        </span>
                       </span>
-                      <span
-                        className={`rounded-[6px] px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
-                          inbox.status === "deleted"
-                            ? "bg-error-container text-on-error-container"
-                            : inbox.evictionWarning
-                              ? "bg-warning text-on-warning"
-                              : active
-                                ? "bg-on-primary/15 text-on-primary"
-                                : "bg-surface-container text-ink-muted"
-                        }`}
-                      >
-                        {inbox.status === "deleted"
-                          ? "deleted"
-                          : `${inbox.messageCount}/${inbox.maxMessages}`}
-                      </span>
-                    </div>
-                    {mode === "owner" && inbox.ownerEmail ? (
-                      <span
-                        className={`truncate text-[11px] ${active ? "text-on-primary/80" : "text-ink-muted"}`}
-                      >
-                        {inbox.ownerEmail}
-                      </span>
-                    ) : null}
-                  </Link>
+                      {!isMember && inbox.ownerEmail ? (
+                        <span className="mt-0.5 block truncate text-[11px]">
+                          {inbox.ownerEmail}
+                        </span>
+                      ) : null}
+                    </Link>
+                  </li>
                 );
-              })
-            )}
-          </div>
-
-          <p className="mt-auto pt-2 text-[11px] leading-[16px] text-ink-muted">
-            {mode === "member"
-              ? "Active addresses never expire on a timer. The owner can inspect all messages (audit-logged)."
-              : "Deleted addresses stay permanently reserved as tombstones."}
-          </p>
+              })}
+            </ul>
+          )}
+          {isMember && atAccountCap ? (
+            <p className="px-1 text-[12px] leading-[17px] text-ink-muted">
+              Limit reached. Delete an inbox to create another.
+            </p>
+          ) : null}
+          {isMember ? (
+            <nav
+              aria-label="Utility"
+              className="mt-auto hidden flex-col items-start gap-1.5 border-t px-1 pt-3 text-[12px] text-ink-muted lg:flex"
+            >
+              <Link href="/privacy" className={utilityLink}>
+                Privacy Notice
+              </Link>
+              {isOwner ? (
+                <Link href="/owner" className={utilityLink}>
+                  Owner
+                </Link>
+              ) : null}
+            </nav>
+          ) : null}
         </aside>
 
-        {/* Main workspace: toolbar + list + detail */}
-        <div className="flex flex-col gap-4 lg:col-span-9">
-          {!selectedInbox ? (
-            <div className="cairn-enter flex flex-col items-center justify-center gap-4 rounded-[14px] bg-surface-lowest p-10 text-center shadow-lift">
-              <CharacterStage
-                name="key-keeper"
-                alt="3D character holding a key ready to create an inbox"
-                size={180}
-                tone="teal"
-                className="h-48 w-48"
-              />
-              <h2 className="font-display text-[26px] leading-8 text-ink">
-                {mode === "owner" ? "Select an inbox to inspect" : "Create your first alias inbox"}
-              </h2>
-              <p className="max-w-[440px] text-[14px] leading-[22px] text-ink-muted">
-                {mode === "owner"
-                  ? "Choose an inbox from the left rail. Every view, export, and deletion is recorded in the audit log."
-                  : "Choose a name under Your inboxes, or generate a random address here. It stays yours with no time expiry and keeps the newest 100 messages."}
-              </p>
-              {mode === "member" ? (
-                <Button
-                  variant="tonal"
-                  size="lg"
-                  onClick={() => handleCreateInbox()}
-                  disabled={creating}
-                >
-                  <Plus aria-hidden="true" className="h-4 w-4" />
-                  {creating ? "Creating…" : "Create random address"}
-                </Button>
-              ) : null}
-            </div>
-          ) : (
-            <>
-              {/* Toolbar */}
-              <div className="flex flex-col gap-3 rounded-[14px] bg-surface-lowest p-4 shadow-soft">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[11px] font-semibold tracking-[0.5px] text-ink-muted uppercase">
-                      {selectedInbox.status === "deleted"
-                        ? "Deleted tombstone address (never reused)"
-                        : "Active receive-only address"}
-                    </p>
-                    <p className="mt-0.5 font-mono text-[14px] font-semibold break-all text-primary sm:text-[15px]">
-                      {selectedInbox.address}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <CopyButton
-                      value={selectedInbox.address}
-                      label="Copy (C)"
-                      copiedMessage="Inbox address copied"
-                      variant="primary"
-                    />
-                    <Button
-                      variant="tonal"
-                      size="sm"
-                      onClick={() => void fetchMessages(selectedInbox.id)}
-                      disabled={loadingList}
-                    >
-                      <RefreshCw
-                        aria-hidden="true"
-                        className={`h-3.5 w-3.5 ${loadingList ? "animate-spin" : ""}`}
-                      />
-                      Refresh (R)
-                    </Button>
-                    {selectedInbox.status === "active" ? (
-                      burstSecondsLeft > 0 ? (
-                        <Button variant="warning" size="sm" onClick={stopBurst}>
-                          <span
-                            aria-hidden="true"
-                            className="cairn-pulse-dot h-2 w-2 rounded-[2px] bg-on-warning"
-                          />
-                          <span className="font-mono tabular-nums">Stop ({burstSecondsLeft}s)</span>
-                        </Button>
-                      ) : (
-                        <Button variant="tonal" size="sm" onClick={startBurst}>
-                          <Radio aria-hidden="true" className="h-3.5 w-3.5" />
-                          Wait for mail (90s)
-                        </Button>
-                      )
-                    ) : null}
-                  </div>
+        {!selectedInbox ? (
+          <div className="flex flex-col items-center justify-center gap-3 p-10 text-center lg:col-span-2">
+            <span className={emptyIcon}>
+              <Inbox aria-hidden="true" className="h-6 w-6" />
+            </span>
+            <h2 className="text-[20px] font-semibold tracking-[-0.2px] text-ink">
+              {isMember ? "Create your first address" : "Select an inbox to inspect"}
+            </h2>
+            <p className="max-w-[46ch] text-[14px] leading-[22px] text-ink-muted">
+              {isMember
+                ? "Type a name in the bar above, or generate a random address. It never expires on a timer and keeps its newest 100 messages."
+                : "Choose an inbox from the list. Every view, export, and deletion is recorded in the audit log."}
+            </p>
+            {isMember ? (
+              <Button variant="soft" onClick={() => handleCreateInbox()} disabled={createDisabled}>
+                <Dices aria-hidden="true" className="h-4 w-4" />
+                {creating ? "Creating…" : "Create random address"}
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <>
+            <section
+              aria-label="Messages"
+              className="flex min-h-0 min-w-0 flex-col border-b lg:border-r lg:border-b-0"
+            >
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-surface-low px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-[15px] font-semibold text-ink">Messages</h2>
+                  <span className="rounded-full bg-primary-container px-2.5 py-0.5 text-[12px] font-medium whitespace-nowrap text-on-primary-container tabular-nums">
+                    {messageCount} / {maxMessagesPerInbox}
+                  </span>
                 </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-surface-low px-3 py-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[12px] font-semibold text-ink-muted">View:</span>
-                    <button
-                      type="button"
-                      onClick={() => setAndPersistViewMode("minimal")}
-                      aria-pressed={viewMode === "minimal"}
-                      className={`cairn-btn inline-flex h-8 items-center gap-1.5 rounded-[6px] px-2.5 text-[12px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                        viewMode === "minimal"
-                          ? "bg-primary text-on-primary shadow-teal"
-                          : "bg-surface-lowest text-ink-muted hover:bg-surface-high hover:text-ink"
-                      }`}
-                    >
-                      <LayoutGrid aria-hidden="true" className="h-3.5 w-3.5" />
-                      Minimal
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAndPersistViewMode("security")}
-                      aria-pressed={viewMode === "security"}
-                      className={`cairn-btn inline-flex h-8 items-center gap-1.5 rounded-[6px] px-2.5 text-[12px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                        viewMode === "security"
-                          ? "bg-secondary text-on-secondary shadow-violet"
-                          : "bg-surface-lowest text-ink-muted hover:bg-surface-high hover:text-ink"
-                      }`}
-                    >
-                      <Shield aria-hidden="true" className="h-3.5 w-3.5" />
-                      Security
-                    </button>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <a
-                      href={`${apiBase}/${selectedInbox.id}/export?format=json`}
-                      className={buttonClass("tonal", "sm")}
-                    >
-                      <Download aria-hidden="true" className="h-3.5 w-3.5" />
-                      Export JSON
-                    </a>
-                    <a
-                      href={`${apiBase}/${selectedInbox.id}/export?format=markdown`}
-                      className={buttonClass("tonal", "sm")}
-                    >
-                      <Download aria-hidden="true" className="h-3.5 w-3.5" />
-                      Export MD
-                    </a>
-                    {selectedInbox.status === "active" ? (
-                      <Button
-                        variant="tonal"
-                        size="sm"
-                        disabled={deletingInbox}
-                        onClick={() => setConfirmDeleteInbox(true)}
-                        className="text-error hover:bg-error-container hover:text-on-error-container"
-                      >
-                        <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
-                        Delete inbox
-                      </Button>
-                    ) : null}
-                  </div>
-                </div>
+                {burstSecondsLeft > 0 ? (
+                  <span className="text-[12px] font-medium whitespace-nowrap text-secondary lg:max-xl:hidden">
+                    Checking every 5s
+                  </span>
+                ) : null}
               </div>
 
-              {/* Eviction warning at >= 90 / 100 */}
-              {evictionWarning && selectedInbox.status === "active" ? (
-                <Notice tone="warning" role="alert" title="FIFO eviction warning">
-                  This inbox has {messageCount} / {maxMessagesPerInbox} messages. When the{" "}
-                  {maxMessagesPerInbox + 1}th message arrives, the oldest message will be
-                  automatically evicted. Export anything you want to keep.
-                </Notice>
-              ) : null}
-
-              {/* Security mode accent banner */}
-              {viewMode === "security" ? (
-                <div className="cairn-enter flex items-center gap-4 rounded-[14px] bg-surface-container p-3.5 shadow-soft">
-                  <CharacterStage
-                    name="shield-guardian"
-                    alt="3D guardian character holding a shield"
-                    size={64}
-                    tone="violet"
-                    className="h-16 w-16 shrink-0"
-                  />
-                  <div className="text-[13px] leading-[19px] text-ink-muted">
-                    <p className="font-semibold text-ink">Security view enabled</p>
-                    <p>
-                      Cloudflare SPF/DKIM/DMARC authentication summaries stay expanded on every
-                      message. Results are informational only — never used for trust or access.
+              <div className="flex flex-col gap-1.5 p-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+                {loadingList && messages.length === 0 ? (
+                  <p className="p-6 text-center text-[13px] text-ink-muted">Loading…</p>
+                ) : messages.length === 0 ? (
+                  <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
+                    <span className={emptyIcon}>
+                      <Mail aria-hidden="true" className="h-6 w-6" />
+                    </span>
+                    <p className="text-[14px] font-semibold text-ink">
+                      {selectedInbox.status === "active" ? "No messages yet" : "No messages"}
+                    </p>
+                    <p className="text-[13px] leading-[20px] text-ink-muted">
+                      {selectedInbox.status === "active"
+                        ? "Send mail to this address, then choose Refresh, or Wait for mail to check for 90 seconds. Nothing is checked in the background."
+                        : "This inbox was deleted along with its messages. It no longer receives mail."}
                     </p>
                   </div>
-                </div>
-              ) : null}
-
-              {/* Message list + Detail pane */}
-              <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-                <section
-                  aria-label="Messages"
-                  className="flex flex-col gap-2 rounded-[14px] bg-surface-low p-3 shadow-soft xl:col-span-5"
-                >
-                  <div className="flex items-center justify-between px-1">
-                    <p className="text-[12px] font-semibold tracking-[0.4px] text-ink-muted uppercase">
-                      Messages ({messageCount} / {maxMessagesPerInbox})
-                    </p>
-                    {burstSecondsLeft > 0 ? (
-                      <span className="font-mono text-[11px] font-semibold text-primary">
-                        Polling every 5s
-                      </span>
-                    ) : null}
-                  </div>
-
-                  {loadingList && messages.length === 0 ? (
-                    <p className="p-4 text-center font-mono text-[13px] text-ink-muted">Loading…</p>
-                  ) : messages.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center gap-3 rounded-[10px] bg-surface-lowest p-6 text-center">
-                      <CharacterStage
-                        name="mail-assistant"
-                        alt="3D mail assistant character waiting for messages"
-                        size={120}
-                        tone="neutral"
-                        className="h-32 w-32"
-                      />
-                      <p className="text-[14px] font-semibold text-ink">No messages yet</p>
-                      <p className="text-[12px] leading-[18px] text-ink-muted">
-                        Send mail to this address, then click Refresh or start the 90-second wait
-                        mode. There is no background polling when wait mode is off.
-                      </p>
-                    </div>
-                  ) : (
-                    <ul className="flex flex-col gap-2">
-                      {messages.map((msg) => {
-                        const active = msg.id === selectedMessageId;
-                        const sender = parseSenderDisplay(msg.sender, msg.envelopeFrom);
-                        const subject = msg.subject?.trim();
-                        return (
-                          <li key={msg.id}>
-                            <button
-                              type="button"
-                              onClick={() => void openMessage(selectedInbox.id, msg.id)}
-                              aria-current={active ? "true" : undefined}
-                              className={`cairn-btn flex w-full items-start gap-3 rounded-[10px] p-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                                active
-                                  ? "bg-surface-lowest shadow-teal ring-2 ring-primary/40"
-                                  : "bg-surface-lowest/75 hover:bg-surface-lowest"
-                              }`}
-                            >
+                ) : (
+                  <ul className="flex flex-col gap-1.5">
+                    {messages.map((msg) => {
+                      const active = msg.id === selectedMessageId;
+                      const sender = parseSenderDisplay(msg.sender, msg.envelopeFrom);
+                      const subject = msg.subject?.trim();
+                      return (
+                        <li key={msg.id}>
+                          <button
+                            type="button"
+                            onClick={() => void openMessage(selectedInbox.id, msg.id)}
+                            aria-current={active ? "true" : undefined}
+                            className={`pm-btn flex w-full min-w-0 flex-col rounded-2xl border p-3.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${
+                              active
+                                ? "border-primary bg-surface-lowest"
+                                : "border-transparent bg-surface-low hover:border-border hover:bg-surface-container"
+                            }`}
+                          >
+                            <span className="flex w-full min-w-0 items-baseline justify-between gap-3">
+                              <span className="min-w-0 truncate text-[14px] font-semibold text-ink">
+                                {sender.name}
+                              </span>
+                              <span className="shrink-0 text-[12px] text-ink-muted">
+                                {formatRelative(msg.receivedAt)}
+                              </span>
+                            </span>
+                            {sender.email && hasSeparateEmail(sender) ? (
                               <span
-                                aria-hidden="true"
-                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-[15px] font-semibold ${
-                                  active ? "bg-primary text-on-primary" : "bg-surface-high text-ink"
-                                }`}
+                                title={sender.email}
+                                className="w-full truncate font-mono text-[12px] text-ink-muted"
                               >
-                                {sender.initial}
+                                {sender.email}
                               </span>
-                              <span className="flex min-w-0 flex-1 flex-col">
-                                <span className="flex min-w-0 items-baseline justify-between gap-3">
-                                  <span className="min-w-0 truncate text-[14px] font-semibold text-ink">
-                                    {sender.name}
-                                  </span>
-                                  <span className="shrink-0 font-mono text-[12px] text-ink-muted">
-                                    {formatRelative(msg.receivedAt)}
-                                  </span>
-                                </span>
-                                {sender.email && hasSeparateEmail(sender) ? (
-                                  <span
-                                    title={sender.email}
-                                    className="truncate font-mono text-[12px] text-ink-muted"
-                                  >
-                                    {sender.email}
-                                  </span>
-                                ) : null}
-                                <span
-                                  className={`mt-1.5 line-clamp-2 text-[14px] leading-[20px] font-medium break-words ${subject ? "text-ink" : "text-ink-muted"}`}
-                                >
-                                  {subject || "(No subject)"}
-                                </span>
-                                <span className="mt-2 flex flex-wrap items-center gap-1.5 empty:hidden">
-                                  {msg.attachmentCount > 0 ? (
-                                    <Badge tone="neutral">
-                                      <Paperclip aria-hidden="true" className="h-3 w-3" />
-                                      {msg.attachmentCount}
-                                    </Badge>
-                                  ) : null}
-                                  {msg.otpCount > 0 ? (
-                                    <Badge tone="primary">{msg.otpCount} OTP?</Badge>
-                                  ) : null}
-                                  {msg.bodyTruncated ? (
-                                    <Badge tone="warning">
-                                      <AlertTriangle aria-hidden="true" className="h-3 w-3" />
-                                      64 KiB cap
-                                    </Badge>
-                                  ) : null}
-                                  {viewMode === "security" && msg.authSummary.available ? (
-                                    <Badge tone="neutral">
-                                      dmarc:{msg.authSummary.dmarc ?? "none"}
-                                    </Badge>
-                                  ) : null}
-                                </span>
-                              </span>
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
+                            ) : null}
+                            <span
+                              className={`mt-1 line-clamp-2 w-full text-[14px] leading-[20px] break-words ${subject ? "text-ink" : "text-ink-muted"}`}
+                            >
+                              {subject || "(No subject)"}
+                            </span>
+                            <span className="mt-2 flex flex-wrap items-center gap-1.5 empty:hidden">
+                              {msg.attachmentCount > 0 ? (
+                                <Badge tone="neutral">
+                                  <Paperclip aria-hidden="true" className="h-3 w-3" />
+                                  {msg.attachmentCount}
+                                </Badge>
+                              ) : null}
+                              {msg.otpCount > 0 ? (
+                                <Badge tone="primary">{msg.otpCount} OTP?</Badge>
+                              ) : null}
+                              {msg.bodyTruncated ? (
+                                <Badge tone="warning">
+                                  <AlertTriangle aria-hidden="true" className="h-3 w-3" />
+                                  64 KiB cap
+                                </Badge>
+                              ) : null}
+                              {viewMode === "security" && msg.authSummary.available ? (
+                                <Badge tone="neutral">
+                                  dmarc:{msg.authSummary.dmarc ?? "none"}
+                                </Badge>
+                              ) : null}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
 
-                  {nextCursor ? (
-                    <Button
-                      variant="tonal"
-                      size="sm"
-                      disabled={loadingMore}
-                      onClick={() => void fetchMessages(selectedInbox.id, { cursor: nextCursor })}
-                      className="mt-1 w-full"
-                    >
-                      {loadingMore ? "Loading older…" : "Load older messages"}
-                    </Button>
-                  ) : null}
-                </section>
-
-                <div className="xl:col-span-7">
-                  <MessageDetailPane
-                    message={selectedMessage}
-                    loading={loadingDetail}
-                    viewMode={viewMode}
-                    deleting={deletingMessage}
-                    onDelete={(messageId) => void handleDeleteMessage(messageId)}
-                  />
-                </div>
+                {nextCursor ? (
+                  <Button
+                    variant="tonal"
+                    size="sm"
+                    disabled={loadingMore}
+                    onClick={() => void fetchMessages(selectedInbox.id, { cursor: nextCursor })}
+                    className="w-full shrink-0"
+                  >
+                    {loadingMore ? "Loading older…" : "Load older messages"}
+                  </Button>
+                ) : null}
               </div>
-            </>
-          )}
-        </div>
-      </div>
+            </section>
+
+            <div className="min-w-0 p-3 sm:p-4 lg:min-h-0 lg:overflow-y-auto">
+              <MessageDetailPane
+                message={selectedMessage}
+                loading={loadingDetail}
+                viewMode={viewMode}
+                deleting={deletingMessage}
+                onDelete={(messageId) => void handleDeleteMessage(messageId)}
+              />
+            </div>
+          </>
+        )}
+      </Body>
 
       <ConfirmDialog
         open={confirmDeleteInbox}

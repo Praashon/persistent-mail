@@ -58,14 +58,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <div
               key={toast.id}
-              className={`cairn-pop pointer-events-auto flex items-start gap-3 rounded-[10px] px-4 py-3 text-[14px] shadow-lift ${toneClass[toast.tone]}`}
+              className={`pm-pop pointer-events-auto flex items-start gap-3 rounded-xl px-4 py-3 text-[14px] shadow-lift ${toneClass[toast.tone]}`}
             >
               <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
               <span className="flex-1">{toast.message}</span>
               <button
                 type="button"
                 onClick={() => dismiss(toast.id)}
-                className="rounded-[6px] p-0.5 opacity-80 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+                className="rounded-lg p-0.5 opacity-80 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
                 aria-label="Dismiss notification"
               >
                 <X aria-hidden="true" className="h-4 w-4" />

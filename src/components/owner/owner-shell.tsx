@@ -10,10 +10,10 @@ export function OwnerDenied({ kind }: { kind: "forbidden" | "disabled" }) {
       id="main"
       className="mx-auto flex max-w-[640px] flex-col items-center px-4 py-24 text-center"
     >
-      <span className="mb-6 inline-flex h-14 w-14 items-center justify-center rounded-[14px] bg-error-container text-on-error-container shadow-soft">
+      <span className="mb-6 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-error-container text-on-error-container border shadow-soft">
         <ShieldX aria-hidden="true" className="h-7 w-7" />
       </span>
-      <h1 className="font-display text-[32px] leading-[38px] tracking-[-0.6px]">
+      <h1 className="font-display font-semibold text-[32px] leading-[38px] tracking-[-0.6px]">
         {kind === "disabled" ? "Account disabled" : "403 · Owner access required"}
       </h1>
       <p className="mt-3 text-[16px] leading-[26px] text-ink-muted">
@@ -39,9 +39,9 @@ export function OwnerPageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="cairn-enter mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="pm-enter mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="font-display text-[28px] leading-[34px] tracking-[-0.4px] text-ink">
+        <h1 className="font-display font-semibold text-[28px] leading-[34px] tracking-[-0.4px] text-ink">
           {title}
         </h1>
         {description ? (

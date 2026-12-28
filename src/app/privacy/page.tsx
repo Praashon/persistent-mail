@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { ArrowLeft, Eye, ShieldCheck, Trash2 } from "lucide-react";
+import { Archive, KeyRound, ScrollText, ShieldCheck } from "lucide-react";
 import { getOptionalSession } from "@/lib/auth/session";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { buttonClass } from "@/components/ui/button";
-import { Notice } from "@/components/ui/notice";
 
 export const dynamic = "force-dynamic";
 
@@ -11,43 +10,52 @@ export const metadata = {
   title: "Privacy Notice",
 };
 
-const sections = [
+const mint = "bg-primary-container text-on-primary-container";
+const amber = "bg-secondary-container text-on-secondary-container";
+
+const guarantees = [
   {
-    title: "Owner inspection is an explicit product choice",
-    body: [
-      "Persistent Mail is operated by an individual owner for personal use, and only the owner's Google account can sign in. It is not private storage from the service operator.",
-      "The owner can view all user accounts, active and deleted inboxes, and stored messages. Every owner read, list view, export, deletion, account status change, and invite action is written to the audit log with actor, action, target, and timestamp.",
-    ],
+    icon: ScrollText,
+    tint: mint,
+    title: "Owner-Only Access & Audit Log",
+    body: "Only the owner's Google account can sign in. The owner can inspect every inbox and message. Views, exports, and deletions made through the owner panel are written to an audit log.",
+    detail: "Audit log kept 90 days · no message bodies or secrets",
   },
   {
-    title: "What we store and what we never store",
-    body: [
-      "We store your sign-in identifier (Google OAuth subject and verified email), your generated inbox addresses, and incoming message metadata, headers, plain-text body, sanitized HTML body (capped at 64 KiB combined), heuristic OTP/link candidates, and attachment metadata (filename, MIME type, size).",
-      "We never store attachment file bytes, raw invite codes (only hashes), Google passwords, or raw IP addresses in rate-limit buckets (identifiers are HMAC-hashed with a server secret).",
-      "Message bodies, access tokens, invite codes, and secrets are excluded from audit events and application logs.",
-    ],
+    icon: Archive,
+    tint: amber,
+    title: "100-Message FIFO Cap & Permanent Tombstones",
+    body: "Each inbox keeps its newest 100 messages, and the next one removes the oldest. Nothing expires on a timer. Deleting is immediate: there is no trash, and a deleted address is reserved for good.",
+    detail: "Up to 64 KiB of text per message · attachment files never stored",
   },
   {
-    title: "Retention and automatic deletion",
-    body: [
-      "Active inbox addresses and retained messages have no time-based expiration. Each inbox retains the newest 100 messages; when the 101st message arrives, the oldest is evicted automatically.",
-      "When you delete an inbox, its messages are removed and the address stays permanently reserved as a tombstone so it can never be reassigned to anyone else.",
-      "Audit events are retained for 90 days. Rate-limit buckets expire after 48 hours. Sign-in sessions last 180 days by default and renew while you keep using the app.",
-    ],
+    icon: ShieldCheck,
+    tint: amber,
+    title: "Sandboxed HTML & Zero Remote Tracking",
+    body: "Email HTML is cleaned on the server and shown in a locked frame. Remote images and styles are blocked, so opening a message cannot load a tracking pixel. Links are left as sent, so following one can still identify you.",
+    detail: "No scripts, forms, remote images, or remote styles",
   },
   {
-    title: "Untrusted email rendering",
-    body: [
-      "Incoming email HTML is sanitized on the server and rendered inside a sandboxed iframe without script, form, or same-origin permissions. Remote images and remote styles are blocked with no override toggle.",
-      "SPF, DKIM, and DMARC results parsed from Cloudflare's header sequence are informational only and are never used to authorize access or trust links.",
-    ],
+    icon: KeyRound,
+    tint: mint,
+    title: "Minimal Google Sign-In Scope",
+    body: "Google is used only to confirm who you are. The app asks for your basic profile and email address, and never for Gmail, Drive, or Contacts.",
+    detail: "OAuth scopes: openid, profile, email",
+  },
+];
+
+const finePrint = [
+  {
+    title: "What is stored",
+    body: "Your Google account ID and email, your addresses, and each message's sender, subject, headers, text, cleaned HTML, possible codes and links, and attachment names, types, and sizes. The app does not store raw IP addresses.",
   },
   {
-    title: "Boundaries and non-guarantees",
-    body: [
-      "Persistent Mail is receive-only — there is no outbound sending, replying, or forwarding.",
-      "It runs as a best-effort personal project on free-tier infrastructure with no uptime or delivery SLA and no guarantee that any third-party service accepts addresses on this domain. Do not use it for banking, government, medical, or primary account recovery.",
-    ],
+    title: "What is cleaned up",
+    body: "A daily job removes audit entries after 90 days and rate-limit records after 48 hours. It never deletes messages. Sign-in lasts 180 days by default and renews while you use the app.",
+  },
+  {
+    title: "What is not promised",
+    body: "This is a best-effort personal project with no uptime or delivery guarantee, and other sites may refuse its addresses. Do not use it for banking, government, medical, or account recovery mail. SPF, DKIM, and DMARC results are informational only.",
   },
 ];
 
@@ -62,62 +70,82 @@ export default async function PrivacyPage() {
     sessionUser = null;
     signedIn = false;
   }
+  const isActive = sessionUser?.status === "active";
 
   return (
     <div className="flex min-h-screen flex-col bg-surface">
-      <SiteHeader user={sessionUser} signedIn={signedIn} />
+      <SiteHeader user={sessionUser} signedIn={signedIn} current="privacy" />
 
-      <main id="main" className="mx-auto w-full max-w-[840px] flex-1 px-4 py-12 sm:px-8">
-        <div className="cairn-enter flex flex-col gap-4">
-          <Link href="/" className={buttonClass("ghost", "sm", "w-fit")}>
-            <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-            Back to home
-          </Link>
-          <h1 className="font-display text-[32px] leading-[38px] tracking-[-0.6px] text-ink sm:text-[40px] sm:leading-[46px]">
-            Privacy notice
+      <main
+        id="main"
+        className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-12 px-4 py-14 sm:px-8 sm:py-16"
+      >
+        <div className="pm-enter flex flex-col items-start gap-4">
+          <p className="rounded-full bg-primary-container px-4 py-1 text-[12px] font-medium text-on-primary-container">
+            Private · Owner-only
+          </p>
+          <h1 className="max-w-[16ch] font-display text-[38px] leading-[1.12] font-semibold tracking-[-1px] text-ink sm:text-[54px]">
+            Privacy that&apos;s built into the walls.
           </h1>
-          <p className="text-[15px] leading-[24px] text-ink-muted">
-            Plain-language summary of how Persistent Mail handles accounts, incoming email, and
-            operator access.
+          <p className="max-w-[62ch] text-[16px] leading-[26px] text-ink-muted">
+            A plain summary of who can read your mail, what is kept, and what is blocked.
           </p>
         </div>
 
-        <Notice tone="owner" title="Operator visibility disclosure" className="mt-6">
-          The service owner can inspect every inbox and message. All owner access is recorded in the
-          90-day audit log without storing message bodies or secrets.
-        </Notice>
-
-        <Notice tone="warning" title="Housekeeping schedule status" className="mt-4">
-          Automatic deletion of 90-day audit events, expired nonces, and stale rate-limit buckets
-          runs via a protected daily cleanup endpoint. Before live launch on Vercel Hobby, the owner
-          verifies that the daily scheduled trigger is active and succeeding. Cleanup never deletes
-          inbox messages.
-        </Notice>
-
-        <div className="mt-8 flex flex-col gap-5">
-          {sections.map((section, index) => (
+        <div className="grid gap-6 md:grid-cols-2">
+          {guarantees.map(({ icon: Icon, tint, title, body, detail }) => (
             <section
-              key={section.title}
-              className="cairn-enter rounded-[14px] bg-surface-lowest p-6 shadow-soft"
-              style={{ animationDelay: `${index * 45}ms` }}
+              key={title}
+              className="flex flex-col gap-4 rounded-3xl border bg-surface-lowest p-6 shadow-soft sm:p-8"
             >
-              <h2 className="flex items-center gap-2 text-[18px] leading-[26px] font-semibold tracking-[-0.2px] text-ink">
-                {index === 0 ? (
-                  <Eye aria-hidden="true" className="h-4 w-4 text-secondary" />
-                ) : index === 2 ? (
-                  <Trash2 aria-hidden="true" className="h-4 w-4 text-primary" />
-                ) : (
-                  <ShieldCheck aria-hidden="true" className="h-4 w-4 text-primary" />
-                )}
-                {section.title}
+              <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${tint}`}>
+                <Icon aria-hidden="true" className="h-5 w-5" />
+              </span>
+              <h2 className="text-[19px] leading-[1.35] font-semibold tracking-[-0.2px] text-ink">
+                {title}
               </h2>
-              <div className="mt-3 flex flex-col gap-3 text-[14px] leading-[22px] text-ink-muted">
-                {section.body.map((paragraph) => (
-                  <p key={paragraph}>{paragraph}</p>
-                ))}
-              </div>
+              <p className="text-[14px] leading-[22px] text-ink-muted">{body}</p>
+              <p className="mt-auto rounded-xl bg-surface-low px-4 py-3 text-[12px] leading-[18px] font-medium text-primary">
+                {detail}
+              </p>
             </section>
           ))}
+        </div>
+
+        <div className="grid gap-x-8 gap-y-8 md:grid-cols-3">
+          {finePrint.map((item) => (
+            <section key={item.title} className="border-t-2 pt-5">
+              <h2 className="text-[15px] font-semibold text-ink">{item.title}</h2>
+              <p className="mt-2 text-[13px] leading-[21px] text-ink-muted">{item.body}</p>
+            </section>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-primary p-6 text-on-primary sm:p-8 dark:bg-primary-container dark:text-on-primary-container">
+          <div>
+            <h2 className="font-display text-[24px] leading-[1.25] font-semibold tracking-[-0.4px]">
+              Ready to open your inbox?
+            </h2>
+            <p className="mt-1 text-[14px] leading-[22px]">
+              Name an address, or generate a random one.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {isActive ? null : (
+              <Link
+                href="/sign-in"
+                className={buttonClass("tonal", "md", "focus-visible:outline-white!")}
+              >
+                Sign in
+              </Link>
+            )}
+            <Link
+              href="/inboxes"
+              className={buttonClass("warning", "md", "focus-visible:outline-white!")}
+            >
+              Open Inbox
+            </Link>
+          </div>
         </div>
       </main>
 

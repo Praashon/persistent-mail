@@ -1,18 +1,7 @@
 import Link from "next/link";
+import { Mail, ShieldCheck } from "lucide-react";
+import type { ReactNode } from "react";
 import {
-  ArrowRight,
-  Clock,
-  Eye,
-  KeyRound,
-  Lock,
-  MailCheck,
-  Paperclip,
-  ShieldAlert,
-  ShieldCheck,
-  Trash2,
-} from "lucide-react";
-import {
-  DEFAULT_MAX_ACCOUNTS,
   DEFAULT_MAX_INBOXES_PER_ACCOUNT,
   DEFAULT_MAX_MESSAGES_PER_INBOX,
 } from "@persistent-mail/shared";
@@ -20,8 +9,6 @@ import { getOptionalSession } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { buttonClass } from "@/components/ui/button";
-import { CharacterStage } from "@/components/ui/character-stage";
-import { Notice } from "@/components/ui/notice";
 
 export const dynamic = "force-dynamic";
 
@@ -30,18 +17,33 @@ function readDisplayConfig() {
     const env = getEnv();
     return {
       mailDomain: env.MAIL_DOMAIN,
-      maxAccounts: env.MAX_ACCOUNTS,
-      maxInboxesPerAccount: env.MAX_INBOXES_PER_ACCOUNT,
-      maxMessagesPerInbox: env.MAX_MESSAGES_PER_INBOX,
+      maxInboxes: env.MAX_INBOXES_PER_ACCOUNT,
+      maxMessages: env.MAX_MESSAGES_PER_INBOX,
     };
   } catch {
     return {
       mailDomain: "in.example.com",
-      maxAccounts: DEFAULT_MAX_ACCOUNTS,
-      maxInboxesPerAccount: DEFAULT_MAX_INBOXES_PER_ACCOUNT,
-      maxMessagesPerInbox: DEFAULT_MAX_MESSAGES_PER_INBOX,
+      maxInboxes: DEFAULT_MAX_INBOXES_PER_ACCOUNT,
+      maxMessages: DEFAULT_MAX_MESSAGES_PER_INBOX,
     };
   }
+}
+
+function Feature({
+  title,
+  accent,
+  children,
+}: {
+  title: string;
+  accent: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`border-t-2 pt-6 ${accent}`}>
+      <h3 className="text-[16px] font-semibold text-ink">{title}</h3>
+      <p className="mt-2 max-w-[60ch] text-[14px] leading-[22px] text-ink-muted">{children}</p>
+    </div>
+  );
 }
 
 export default async function LandingPage() {
@@ -57,270 +59,122 @@ export default async function LandingPage() {
   }
 
   const config = readDisplayConfig();
-
-  const specs = [
-    {
-      label: "Address format",
-      value: `Your own name, or a random 26-character one @ ${config.mailDomain}`,
-      tone: "text-primary",
-    },
-    {
-      label: "Account & inbox caps",
-      value: `${config.maxAccounts} ${config.maxAccounts === 1 ? "account" : "accounts"} max · ${config.maxInboxesPerAccount} active inboxes per account`,
-      tone: "text-secondary",
-    },
-    {
-      label: "Time-based expiry",
-      value: "None — active addresses and messages do not expire on a timer",
-      tone: "text-primary",
-    },
-    {
-      label: "Retention cap (FIFO)",
-      value: `Newest ${config.maxMessagesPerInbox} messages per inbox (oldest evicted on #${config.maxMessagesPerInbox + 1})`,
-      tone: "text-ink",
-    },
-    {
-      label: "Deleted addresses",
-      value: "Permanently reserved as tombstones — never reassigned",
-      tone: "text-ink",
-    },
-    {
-      label: "Sending & attachments",
-      value: "Receive-only · attachment metadata only (no file contents stored)",
-      tone: "text-ink",
-    },
-    {
-      label: "Operator access",
-      value: "Owner can inspect all messages (audit-logged)",
-      tone: "text-secondary",
-    },
-  ];
+  const isActive = sessionUser?.status === "active";
+  const handle = "font-mono text-[13px] font-medium text-primary";
 
   return (
     <div className="flex min-h-screen flex-col bg-surface">
       <SiteHeader user={sessionUser} signedIn={signedIn} />
 
       <main id="main" className="flex-1">
-        {/* Hero */}
-        <section className="w-full bg-surface-lowest">
-          <div className="mx-auto grid max-w-[1240px] grid-cols-1 items-center gap-10 px-4 py-14 sm:px-8 md:py-20 lg:grid-cols-12">
-            <div className="cairn-enter flex flex-col items-start gap-6 lg:col-span-7">
-              <span className="inline-flex items-center gap-2 rounded-[6px] bg-surface-container px-3 py-1.5 font-mono text-[12px] font-medium tracking-[0.2px] text-primary">
-                <MailCheck aria-hidden="true" className="h-3.5 w-3.5" />
-                Private · Personal · Receive-only
+        <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-8 sm:py-16 lg:grid-cols-12">
+          <div className="pm-enter flex flex-col items-start gap-6 lg:col-span-7">
+            <p className="inline-flex items-center gap-2 rounded-full bg-primary-container px-4 py-1 text-[12px] font-medium text-on-primary-container">
+              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-primary" />
+              Private · Personal · Receive-only
+            </p>
+            <h1 className="max-w-[12ch] font-display text-[40px] leading-[1.12] font-semibold tracking-[-1px] text-ink sm:max-w-[14ch] sm:text-[54px]">
+              Private mail that feels like home.
+            </h1>
+            <p className="max-w-[60ch] text-[16px] leading-[26px] text-ink-muted">
+              Give each site its own address and read what arrives in one calm place. A personal,
+              receive-only inbox that only its owner can open.
+            </p>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+              <Link
+                href={isActive ? "/inboxes" : "/sign-in"}
+                className={buttonClass("primary", "lg")}
+              >
+                <Mail aria-hidden="true" className="h-4 w-4" />
+                {isActive ? "Open Inbox" : "Sign in with Google"}
+              </Link>
+              <Link
+                href="/privacy"
+                className="rounded-lg text-[14px] font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+              >
+                Read Privacy Notice
+              </Link>
+            </div>
+          </div>
+
+          {/* Static illustration, announced as one image so nothing in it reads as live data. */}
+          <div
+            role="img"
+            aria-label="Example: the address github with one message from GitHub Security"
+            className="overflow-hidden rounded-3xl border bg-surface-lowest shadow-lift lg:col-span-5"
+          >
+            <div className="flex items-center justify-between gap-3 bg-primary px-6 py-4 text-on-primary dark:bg-primary-container dark:text-on-primary-container">
+              <span className="flex items-center gap-2 text-[14px] font-semibold">
+                <ShieldCheck className="h-4 w-4" />
+                Persistent Mail
               </span>
-
-              <h1 className="font-display text-[36px] leading-[42px] tracking-[-0.8px] text-ink sm:text-[52px] sm:leading-[58px] lg:text-[64px] lg:leading-[68px] lg:tracking-[-1.5px]">
-                Alias inboxes built to stay put.
-              </h1>
-
-              <p className="max-w-[580px] text-[16px] leading-[26px] text-ink-muted">
-                Persistent Mail is a small, private, receive-only email alias inbox for its owner.
-                Name your own addresses, or generate random ones, on{" "}
-                <span className="font-mono text-[14px] text-ink">{config.mailDomain}</span>, keep
-                them across devices with no time-based expiry, and read incoming mail in a
-                locked-down sandbox.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <Link
-                  href={sessionUser?.status === "active" ? "/inboxes" : "/sign-in"}
-                  className={buttonClass("primary", "lg")}
-                >
-                  {sessionUser?.status === "active" ? "Open your inboxes" : "Sign in with Google"}
-                  <ArrowRight aria-hidden="true" className="h-4 w-4" />
-                </Link>
-              </div>
-
-              <Notice tone="info" title="Personal deployment" className="w-full max-w-[580px]">
-                Only the owner&apos;s Google account can sign in. The owner can inspect every inbox
-                and message, and owner access is recorded in an audit log. Read the{" "}
-                <Link href="/privacy" className="font-semibold text-primary underline">
-                  privacy notice
-                </Link>
-                .
-              </Notice>
+              <span className="rounded-full bg-primary-container px-3 py-0.5 text-[12px] font-medium text-on-primary-container dark:bg-primary dark:text-on-primary">
+                Active
+              </span>
             </div>
-
-            <div className="cairn-enter lg:col-span-5" style={{ animationDelay: "120ms" }}>
-              <CharacterStage
-                name="courier"
-                alt="3D courier character holding a colorful incoming envelope"
-                size={340}
-                priority
-                tone="teal"
-                className="mx-auto aspect-square w-full max-w-[380px]"
-              />
+            <div className="flex flex-col gap-6 p-6">
+              <div>
+                <p className="text-[12px] font-medium text-ink-muted">Example address</p>
+                <div className="mt-1.5 flex items-stretch gap-2">
+                  <span className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border bg-surface-low px-4 py-2">
+                    <span className={handle}>github</span>
+                    <span className="truncate font-mono text-[12px] text-ink-muted">
+                      @{config.mailDomain}
+                    </span>
+                  </span>
+                  <span className="flex items-center rounded-xl bg-primary-container px-4 text-[13px] font-medium text-on-primary-container">
+                    Random
+                  </span>
+                </div>
+              </div>
+              <div className="flex flex-col gap-2 border-t pt-5">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[14px] font-semibold text-ink">GitHub Security</span>
+                  <span className="text-[12px] font-medium text-primary">SPF · DKIM Pass</span>
+                </div>
+                <p className="text-[13px] text-ink-muted">[GitHub] Your verification code</p>
+                <div className="flex items-center justify-between gap-3 pt-1 text-[12px] font-medium">
+                  <span className="text-ink-muted">Inbox: 14 / {config.maxMessages}</span>
+                  <span className="text-primary">{config.maxMessages}-msg FIFO</span>
+                </div>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* How it works — 3D character showcase */}
-        <section className="w-full bg-surface-low">
-          <div className="mx-auto max-w-[1240px] px-4 py-16 sm:px-8">
-            <div className="mb-10 max-w-[640px]">
-              <p className="text-[12px] font-semibold tracking-[0.6px] text-secondary uppercase">
-                How it works
-              </p>
-              <h2 className="mt-2 font-display text-[28px] leading-[34px] tracking-[-0.4px] text-ink sm:text-[40px] sm:leading-[46px] sm:tracking-[-0.8px]">
-                Honest boundaries, zero surprises.
-              </h2>
-              <p className="mt-3 text-[15px] leading-[24px] text-ink-muted">
-                This is a best-effort personal project with strict caps — not an unlimited public
-                service, and not built to evade website email restrictions.
-              </p>
+        <section className="border-t bg-surface-low">
+          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-8 sm:py-16">
+            <h2 className="max-w-[18ch] font-display text-[28px] leading-[1.2] font-semibold tracking-[-0.6px] text-ink sm:text-[36px]">
+              Crafted for calm focus and total control.
+            </h2>
+            <p className="mt-3 text-[16px] leading-[26px] text-ink-muted">
+              What it does, and what it deliberately leaves out.
+            </p>
+            <div className="mt-10 grid gap-x-8 gap-y-10 md:grid-cols-2">
+              <Feature title="Custom or Random Addresses" accent="border-primary">
+                Name an address like <span className={handle}>shop</span> or{" "}
+                <span className={handle}>github</span>, or generate a random one. Keep up to{" "}
+                {config.maxInboxes} active. They never expire on a timer, and a deleted address is
+                never reused.
+              </Feature>
+              <Feature title="Minimal & Security Modes" accent="border-secondary">
+                Read without distractions, or keep SPF, DKIM, and DMARC results open on every
+                message. The results are informational only.
+              </Feature>
+              <Feature title="Export JSON & Markdown" accent="border-primary">
+                Download an inbox and its messages whenever you want a copy. Attachments are listed
+                by name, type, and size; their contents are never stored.
+              </Feature>
+              <Feature title="Sandboxed & Receive-Only" accent="border-secondary">
+                Scripts, forms, remote images, and remote styles in emails are blocked. The app
+                cannot send, reply, or forward.
+              </Feature>
             </div>
-
-            <div className="cairn-scene grid grid-cols-1 gap-6 md:grid-cols-3">
-              <article
-                className="cairn-card cairn-enter flex h-full flex-col gap-4 rounded-[14px] bg-surface-lowest p-6 shadow-teal"
-                style={{ animationDelay: "0ms" }}
-              >
-                <CharacterStage
-                  name="retention-bot"
-                  alt="3D robot character representing FIFO message retention"
-                  size={156}
-                  tone="neutral"
-                  floatDelay="0.4s"
-                  className="h-44 w-full"
-                />
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[12px] tracking-[0.4px] text-primary uppercase">
-                    Retention
-                  </span>
-                  <Clock aria-hidden="true" className="h-4 w-4 text-primary" />
-                </div>
-                <h3 className="text-[18px] leading-[26px] font-semibold tracking-[-0.2px] text-ink">
-                  No time expiry, 100-message FIFO
-                </h3>
-                <p className="text-[14px] leading-[22px] text-ink-muted">
-                  Active addresses and retained messages never expire on a timer. Each inbox keeps
-                  the newest {config.maxMessagesPerInbox} messages; when #
-                  {config.maxMessagesPerInbox + 1} arrives, the oldest is evicted automatically.
-                </p>
-              </article>
-
-              <article
-                className="cairn-card cairn-enter flex h-full flex-col gap-4 rounded-[14px] bg-surface-lowest p-6 shadow-violet"
-                style={{ animationDelay: "100ms" }}
-              >
-                <CharacterStage
-                  name="shield-guardian"
-                  alt="3D guardian character holding a protective shield"
-                  size={156}
-                  tone="neutral"
-                  floatDelay="1.2s"
-                  className="h-44 w-full"
-                />
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[12px] tracking-[0.4px] text-secondary uppercase">
-                    Rendering
-                  </span>
-                  <ShieldCheck aria-hidden="true" className="h-4 w-4 text-secondary" />
-                </div>
-                <h3 className="text-[18px] leading-[26px] font-semibold tracking-[-0.2px] text-ink">
-                  Untrusted HTML locked in a sandbox
-                </h3>
-                <p className="text-[14px] leading-[22px] text-ink-muted">
-                  Scripts, forms, remote images, remote styles, and active content are stripped on
-                  the server and rendered inside a sandboxed iframe with no script or same-origin
-                  privileges.
-                </p>
-              </article>
-
-              <article
-                className="cairn-card cairn-enter flex h-full flex-col gap-4 rounded-[14px] bg-surface-lowest p-6 shadow-lift"
-                style={{ animationDelay: "200ms" }}
-              >
-                <CharacterStage
-                  name="key-keeper"
-                  alt="3D character holding a key and envelope"
-                  size={156}
-                  tone="neutral"
-                  floatDelay="2.0s"
-                  className="h-44 w-full"
-                />
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[12px] tracking-[0.4px] text-ink-muted uppercase">
-                    Access
-                  </span>
-                  <KeyRound aria-hidden="true" className="h-4 w-4 text-primary" />
-                </div>
-                <h3 className="text-[18px] leading-[26px] font-semibold tracking-[-0.2px] text-ink">
-                  Owner-only Google sign-in
-                </h3>
-                <p className="text-[14px] leading-[22px] text-ink-muted">
-                  Only the configured owner account can sign in. Google OAuth is only for signing
-                  into this app — it never issues a Gmail mailbox.
-                </p>
-              </article>
-            </div>
-          </div>
-        </section>
-
-        {/* Operating specs & non-promises */}
-        <section id="limits" className="w-full bg-surface-lowest">
-          <div className="mx-auto grid max-w-[1240px] grid-cols-1 items-start gap-10 px-4 py-16 sm:px-8 lg:grid-cols-12">
-            <div className="flex flex-col gap-4 lg:col-span-5">
-              <p className="text-[12px] font-semibold tracking-[0.6px] text-primary uppercase">
-                Specs &amp; limits
-              </p>
-              <h2 className="font-display text-[28px] leading-[34px] tracking-[-0.4px] text-ink sm:text-[40px] sm:leading-[46px] sm:tracking-[-0.8px]">
-                Small by design.
-              </h2>
-              <p className="text-[15px] leading-[24px] text-ink-muted">
-                This app runs on free-tier infrastructure as a best-effort personal project. Storage
-                and rate limits pause new creation before database capacity is exhausted.
-              </p>
-
-              <div className="mt-2 flex flex-col gap-3 rounded-[14px] bg-surface-container p-5">
-                <p className="flex items-center gap-2 text-[14px] font-semibold text-ink">
-                  <ShieldAlert aria-hidden="true" className="h-4 w-4 text-error" />
-                  What Persistent Mail does NOT promise
-                </p>
-                <ul className="flex flex-col gap-2 text-[13px] leading-[19px] text-ink-muted">
-                  <li className="flex items-start gap-2">
-                    <Lock aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    <span>Not for banking, government, medical, or primary account recovery.</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Eye aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    <span>
-                      Not private from the operator — the owner can inspect all messages
-                      (audit-logged).
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Paperclip aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    <span>
-                      No attachment file storage, no outbound sending, replying, or forwarding.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Trash2 aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    <span>
-                      No uptime or delivery SLA, and no guarantee that X/Twitter or any other third
-                      party accepts addresses on {config.mailDomain}.
-                    </span>
-                  </li>
-                </ul>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-2.5 lg:col-span-7">
-              {specs.map((item, index) => (
-                <div
-                  key={item.label}
-                  className="cairn-card cairn-enter flex flex-col justify-between gap-1 rounded-[10px] bg-surface-low px-5 py-4 shadow-soft sm:flex-row sm:items-center sm:gap-4"
-                  style={{ animationDelay: `${index * 45}ms` }}
-                >
-                  <span className="text-[14px] font-semibold text-ink">{item.label}</span>
-                  <span className={`font-mono text-[13px] sm:text-right ${item.tone}`}>
-                    {item.value}
-                  </span>
-                </div>
-              ))}
-            </div>
+            <p className="mt-12 max-w-[80ch] text-[13px] leading-[20px] text-ink-muted">
+              This is a best-effort personal project with no uptime or delivery guarantee, and other
+              sites may refuse these addresses. Do not use it for banking, government, or account
+              recovery.
+            </p>
           </div>
         </section>
       </main>

@@ -178,9 +178,9 @@ export function InviteRequestForm() {
 
   if (submitted) {
     return (
-      <div className="cairn-pop flex flex-col items-start gap-3 rounded-[14px] bg-surface-lowest p-6 shadow-teal">
+      <div className="pm-pop flex flex-col items-start gap-3 rounded-2xl bg-surface-lowest p-6">
         <CheckCircle2 aria-hidden="true" className="h-8 w-8 text-primary" />
-        <h3 className="font-display text-[22px] leading-7">Request received</h3>
+        <h3 className="font-display font-semibold text-[22px] leading-7">Request received</h3>
         <p className="text-[14px] leading-[22px] text-ink-muted">
           Thanks. The owner reviews requests manually. Submitting does not guarantee access, and you
           will only hear back through the contact method you provided. Your request is deleted
@@ -197,7 +197,7 @@ export function InviteRequestForm() {
     <form
       onSubmit={onSubmit}
       aria-describedby={`${formId}-purpose`}
-      className="flex flex-col gap-4 rounded-[14px] bg-surface-lowest p-6 shadow-lift"
+      className="flex flex-col gap-4 rounded-2xl bg-surface-lowest p-6 shadow-lift"
       noValidate
     >
       <div id={`${formId}-purpose`} className="text-[13px] leading-[19px] text-ink-muted">
@@ -219,9 +219,9 @@ export function InviteRequestForm() {
           {(["email", "phone"] as const).map((method) => (
             <label
               key={method}
-              className={`cairn-btn flex cursor-pointer items-center justify-center gap-2 rounded-[6px] px-3 py-2 text-[14px] font-semibold focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary ${
+              className={`pm-btn flex cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-[14px] font-semibold focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary ${
                 contactMethod === method
-                  ? "bg-primary text-on-primary shadow-teal"
+                  ? "bg-primary text-on-primary"
                   : "bg-surface-container text-ink hover:bg-surface-high"
               }`}
             >
@@ -262,7 +262,7 @@ export function InviteRequestForm() {
           <label htmlFor={`${formId}-note`} className={labelClass}>
             Short note (optional)
           </label>
-          <span className="font-mono text-[12px] text-outline tabular-nums">
+          <span className="font-mono text-[12px] text-ink-muted tabular-nums">
             {note.length}/{NOTE_MAX}
           </span>
         </div>

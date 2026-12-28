@@ -4,11 +4,11 @@ import type { ReactNode } from "react";
 export type NoticeTone = "info" | "warning" | "error" | "owner" | "success";
 
 const tones: Record<NoticeTone, string> = {
-  info: "bg-surface-container text-ink",
-  warning: "bg-warning text-on-warning",
-  error: "bg-error-container text-on-error-container",
-  owner: "bg-secondary text-on-secondary",
-  success: "bg-success text-on-success",
+  info: "border-border bg-surface-low text-ink",
+  warning: "border-secondary/30 bg-secondary-container text-on-secondary-container",
+  error: "border-error/30 bg-error-container text-on-error-container",
+  owner: "border-secondary/30 bg-secondary-container text-on-secondary-container",
+  success: "border-primary/30 bg-primary-container text-on-primary-container",
 };
 
 const icons = {
@@ -19,7 +19,7 @@ const icons = {
   success: Info,
 } as const;
 
-/** Tonal notice block (no borders, no gradients). */
+/** Tinted notice block with a hairline border. */
 export function Notice({
   tone = "info",
   title,
@@ -37,7 +37,7 @@ export function Notice({
   return (
     <div
       role={role}
-      className={`flex items-start gap-3 rounded-[10px] px-4 py-3 text-[14px] leading-[22px] ${tones[tone]} ${className}`}
+      className={`flex items-start gap-3 rounded-xl border px-4 py-3 text-[14px] leading-[22px] ${tones[tone]} ${className}`}
     >
       <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
       <div className="min-w-0 flex-1">
@@ -60,14 +60,14 @@ export function Badge({
   const map = {
     neutral: "bg-surface-high text-ink-muted",
     primary: "bg-primary-container text-on-primary-container",
-    secondary: "bg-secondary text-on-secondary",
-    warning: "bg-warning text-on-warning",
+    secondary: "bg-secondary-container text-on-secondary-container",
+    warning: "bg-secondary-container text-on-secondary-container",
     error: "bg-error-container text-on-error-container",
-    success: "bg-success text-on-success",
+    success: "bg-primary-container text-on-primary-container",
   } as const;
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[12px] leading-4 font-semibold tracking-[0.4px] ${map[tone]} ${className}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] leading-4 font-medium ${map[tone]} ${className}`}
     >
       {children}
     </span>

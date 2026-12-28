@@ -3,75 +3,63 @@
 /* Opt-in dark theme: toggled by adding `.dark` to <html>. Light is the default polarity. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Cairn Kinetic Light tokens (stitch_tempmail_designs/cairn_design_system.md). */
+/* Warm paper and forest green. Success and warning states reuse primary and secondary. */
 :root {
   color-scheme: light;
-  --pm-surface: #fcf8ff;
+  --pm-surface: #fdf9f3;
   --pm-surface-lowest: #ffffff;
-  --pm-surface-low: #f6f2fa;
-  --pm-surface-container: #f0ecf4;
-  --pm-surface-high: #eae7ee;
-  --pm-surface-highest: #e4e1e9;
-  --pm-ink: #1b1b20;
-  --pm-ink-muted: #3b494b;
-  --pm-outline: #6a7a7b;
-  --pm-primary: #006970;
+  --pm-surface-low: #f7f3ed;
+  --pm-surface-container: #f1ede7;
+  --pm-surface-high: #ebe8e2;
+  --pm-surface-highest: #e6e2dc;
+  --pm-ink: #1c1c18;
+  --pm-ink-muted: #414844;
+  --pm-outline: #717973;
+  --pm-border: #d5ddd7;
+  --pm-primary: #1b4332;
   --pm-on-primary: #ffffff;
-  --pm-primary-container: #00f0ff;
-  --pm-on-primary-container: #006970;
-  --pm-secondary: #622ce6;
+  --pm-primary-container: #e0f2e9;
+  --pm-on-primary-container: #0e3727;
+  --pm-secondary: #914d00;
   --pm-on-secondary: #ffffff;
-  --pm-secondary-container: #7b4dff;
-  --pm-on-secondary-container: #fcf6ff;
-  --pm-tertiary: #715c00;
-  --pm-warning: #fed639;
-  --pm-on-warning: #3b2f00;
-  --pm-success: #00c896;
-  --pm-on-success: #00291e;
+  --pm-secondary-container: #ffede3;
+  --pm-on-secondary-container: #6e3900;
   --pm-error: #ba1a1a;
   --pm-on-error: #ffffff;
   --pm-error-container: #ffdad6;
   --pm-on-error-container: #93000a;
-  --pm-inverse-surface: #303036;
-  --pm-inverse-on-surface: #f3eff7;
-  --pm-shadow: 27 27 32;
-  --pm-shadow-teal: 0 105 112;
-  --pm-shadow-violet: 98 44 230;
+  --pm-inverse-surface: #31302d;
+  --pm-inverse-on-surface: #f4f0ea;
+  --pm-shadow: 28 28 24;
 }
 
 .dark {
   color-scheme: dark;
-  --pm-surface: #131318;
-  --pm-surface-lowest: #0e0e13;
-  --pm-surface-low: #1b1b20;
-  --pm-surface-container: #1f1f25;
-  --pm-surface-high: #2a292f;
-  --pm-surface-highest: #35343a;
-  --pm-ink: #e4e1e9;
-  --pm-ink-muted: #b9cacb;
-  --pm-outline: #849495;
-  --pm-primary: #dbfcff;
-  --pm-on-primary: #00363a;
-  --pm-primary-container: #00f0ff;
-  --pm-on-primary-container: #006970;
-  --pm-secondary: #cdbdff;
-  --pm-on-secondary: #360096;
-  --pm-secondary-container: #5104d5;
-  --pm-on-secondary-container: #bfadff;
-  --pm-tertiary: #fff5de;
-  --pm-warning: #fed639;
-  --pm-on-warning: #3b2f00;
-  --pm-success: #00c896;
-  --pm-on-success: #00291e;
+  --pm-surface: #141310;
+  --pm-surface-lowest: #0f0e0b;
+  --pm-surface-low: #1c1c18;
+  --pm-surface-container: #20201c;
+  --pm-surface-high: #2b2a26;
+  --pm-surface-highest: #363531;
+  --pm-ink: #e6e2dc;
+  --pm-ink-muted: #c1c8c2;
+  --pm-outline: #8b938d;
+  --pm-border: #414844;
+  --pm-primary: #a5d0b9;
+  --pm-on-primary: #0e3727;
+  --pm-primary-container: #1b4332;
+  --pm-on-primary-container: #e0f2e9;
+  --pm-secondary: #ffb77e;
+  --pm-on-secondary: #4d2600;
+  --pm-secondary-container: #6e3900;
+  --pm-on-secondary-container: #ffede3;
   --pm-error: #ffb4ab;
   --pm-on-error: #690005;
   --pm-error-container: #93000a;
   --pm-on-error-container: #ffdad6;
-  --pm-inverse-surface: #e4e1e9;
-  --pm-inverse-on-surface: #303036;
+  --pm-inverse-surface: #e6e2dc;
+  --pm-inverse-on-surface: #31302d;
   --pm-shadow: 0 0 0;
-  --pm-shadow-teal: 0 0 0;
-  --pm-shadow-violet: 0 0 0;
 }
 
 @theme inline {
@@ -84,6 +72,7 @@
   --color-ink: var(--pm-ink);
   --color-ink-muted: var(--pm-ink-muted);
   --color-outline: var(--pm-outline);
+  --color-border: var(--pm-border);
   --color-primary: var(--pm-primary);
   --color-on-primary: var(--pm-on-primary);
   --color-primary-container: var(--pm-primary-container);
@@ -92,11 +81,6 @@
   --color-on-secondary: var(--pm-on-secondary);
   --color-secondary-container: var(--pm-secondary-container);
   --color-on-secondary-container: var(--pm-on-secondary-container);
-  --color-tertiary: var(--pm-tertiary);
-  --color-warning: var(--pm-warning);
-  --color-on-warning: var(--pm-on-warning);
-  --color-success: var(--pm-success);
-  --color-on-success: var(--pm-on-success);
   --color-error: var(--pm-error);
   --color-on-error: var(--pm-on-error);
   --color-error-container: var(--pm-error-container);
@@ -104,14 +88,25 @@
   --color-inverse-surface: var(--pm-inverse-surface);
   --color-inverse-on-surface: var(--pm-inverse-on-surface);
 
-  --font-display: var(--font-alata), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-source-code-pro), ui-monospace, SFMono-Regular, monospace;
 
-  --shadow-soft: 0 6px 24px -8px rgb(var(--pm-shadow) / 0.1);
-  --shadow-lift: 0 20px 48px -14px rgb(var(--pm-shadow) / 0.14);
-  --shadow-teal: 0 20px 48px -14px rgb(var(--pm-shadow-teal) / 0.22);
-  --shadow-violet: 0 20px 48px -14px rgb(var(--pm-shadow-violet) / 0.18);
+  --shadow-soft: 0 1px 2px rgb(var(--pm-shadow) / 0.05);
+  --shadow-lift: 0 4px 16px -4px rgb(var(--pm-shadow) / 0.12);
+}
+
+@layer base {
+  /* Hairline by default: a bare `border` utility uses the outline-variant colour. */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--pm-border);
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
 }
 
 html {
@@ -130,166 +125,57 @@ body {
   color: var(--pm-on-primary);
 }
 
-/* ---------- Cairn motion system ---------- */
+/* ---------- Motion: short, flat, and optional ---------- */
 
-@keyframes cairn-float {
-  0%,
-  100% {
-    transform: translateY(0) rotateX(2deg) rotateY(-4deg) translateZ(0);
+@keyframes pm-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
   }
+}
+
+@keyframes pm-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pm-pulse {
   50% {
-    transform: translateY(-12px) rotateX(-3deg) rotateY(4deg) translateZ(16px);
+    opacity: 0.35;
   }
 }
 
-@keyframes cairn-enter {
-  from {
-    opacity: 0;
-    transform: perspective(900px) rotateX(10deg) translateY(24px);
-  }
-  to {
-    opacity: 1;
-    transform: perspective(900px) rotateX(0) translateY(0);
-  }
+.pm-enter {
+  animation: pm-enter 220ms ease-out;
 }
 
-@keyframes cairn-flip {
-  0% {
-    transform: perspective(400px) rotateY(0);
-  }
-  50% {
-    transform: perspective(400px) rotateY(90deg);
-  }
-  100% {
-    transform: perspective(400px) rotateY(0);
-  }
+.pm-pop {
+  animation: pm-enter 180ms ease-out;
 }
 
-@keyframes cairn-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: scale(1.35);
-    opacity: 0.45;
-  }
+.pm-fade {
+  animation: pm-fade 180ms ease-out;
 }
 
-@keyframes cairn-pop {
-  from {
-    opacity: 0;
-    transform: perspective(900px) rotateX(-12deg) translateY(12px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: perspective(900px) rotateX(0) translateY(0) scale(1);
-  }
+.pm-pulse-dot {
+  animation: pm-pulse 1.2s ease-in-out infinite;
 }
 
-@keyframes cairn-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes cairn-panel {
-  from {
-    opacity: 0;
-    transform: perspective(1000px) rotateY(-6deg) translateX(12px);
-  }
-  to {
-    opacity: 1;
-    transform: perspective(1000px) rotateY(0) translateX(0);
-  }
-}
-
-.cairn-scene {
-  perspective: 1000px;
-  transform-style: preserve-3d;
-}
-
-.cairn-float {
-  animation: cairn-float 6s ease-in-out infinite;
-  transform-style: preserve-3d;
-}
-
-.cairn-enter {
-  animation: cairn-enter 500ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.cairn-pop {
-  animation: cairn-pop 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.cairn-fade {
-  animation: cairn-fade 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.cairn-panel {
-  animation: cairn-panel 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.cairn-flip {
-  animation: cairn-flip 360ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.cairn-pulse-dot {
-  animation: cairn-pulse 1.2s ease-in-out infinite;
-}
-
-.cairn-btn {
+.pm-btn,
+.pm-card {
   transition:
-    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.cairn-btn:not(:disabled):hover {
-  transform: perspective(600px) translateY(-2px) translateZ(8px);
-}
-
-.cairn-btn:not(:disabled):active {
-  transform: perspective(600px) translateY(1px) translateZ(0);
-}
-
-.cairn-card {
-  transform-style: preserve-3d;
-  transition:
-    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.cairn-card:hover {
-  transform: perspective(900px) rotateX(3deg) rotateY(-3deg) translateY(-4px) translateZ(10px);
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    color 150ms ease-out,
+    opacity 150ms ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cairn-float,
-  .cairn-enter,
-  .cairn-pop,
-  .cairn-fade,
-  .cairn-panel,
-  .cairn-flip,
-  .cairn-pulse-dot {
-    animation: none !important;
-  }
-
-  .cairn-btn:not(:disabled):hover,
-  .cairn-btn:not(:disabled):active,
-  .cairn-card:hover,
-  [data-tilt] {
-    transform: none !important;
-  }
-
   *,
   *::before,
   *::after {
+    animation: none !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }

@@ -2,6 +2,7 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
+import { buttonClass } from "@/components/ui/button";
 
 const STORAGE_KEY = "pm-theme";
 
@@ -35,7 +36,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       aria-pressed={dark}
       aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
       title={dark ? "Light theme" : "Dark theme"}
-      className={`cairn-btn inline-flex h-9 w-9 items-center justify-center rounded-[6px] bg-surface-container text-ink hover:bg-surface-high focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${className}`}
+      className={buttonClass("tonal", "icon", className)}
     >
       {dark ? (
         <Sun aria-hidden="true" className="h-4 w-4" />

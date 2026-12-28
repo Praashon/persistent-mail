@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ArrowRight, HardDrive, Inbox, Mail, Users } from "lucide-react";
-import { CharacterStage } from "@/components/ui/character-stage";
 import { formatBytes } from "@/components/ui/client-utils";
 import { Badge, Notice } from "@/components/ui/notice";
 import type { OwnerOverview } from "@/lib/services/owner";
@@ -28,7 +27,7 @@ export function OverviewPanel({ overview }: { overview: OwnerOverview }) {
   const barTone = databaseUsage?.writesPaused
     ? "bg-error"
     : databaseUsage?.provisioningPaused
-      ? "bg-warning"
+      ? "bg-secondary"
       : "bg-primary";
 
   const statCards = [
@@ -90,7 +89,7 @@ export function OverviewPanel({ overview }: { overview: OwnerOverview }) {
 
       <section
         aria-labelledby="storage-heading"
-        className="cairn-enter rounded-[14px] bg-surface-lowest p-6 shadow-soft"
+        className="pm-enter rounded-2xl bg-surface-lowest p-6 border shadow-soft"
         style={{ animationDelay: "40ms" }}
       >
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
@@ -99,7 +98,7 @@ export function OverviewPanel({ overview }: { overview: OwnerOverview }) {
               <HardDrive aria-hidden="true" className="h-5 w-5 text-primary" />
               <h2
                 id="storage-heading"
-                className="font-display text-[22px] leading-7 tracking-[-0.3px] text-ink"
+                className="font-display font-semibold text-[22px] leading-7 tracking-[-0.3px] text-ink"
               >
                 Database storage quota
               </h2>
@@ -109,7 +108,7 @@ export function OverviewPanel({ overview }: { overview: OwnerOverview }) {
             {databaseUsage ? (
               <>
                 <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <p className="font-display text-[32px] leading-[38px] tracking-[-0.6px] text-ink">
+                  <p className="font-display font-semibold text-[32px] leading-[38px] tracking-[-0.6px] text-ink">
                     {formatBytes(databaseUsage.usedBytes)}
                   </p>
                   <p className="text-[14px] text-ink-muted">
@@ -136,10 +135,10 @@ export function OverviewPanel({ overview }: { overview: OwnerOverview }) {
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-valuenow={Math.round(usagePct * 10) / 10}
-                      className="h-5 w-full overflow-hidden rounded-[6px] bg-surface-high"
+                      className="h-5 w-full overflow-hidden rounded-lg bg-surface-high"
                     >
                       <div
-                        className={`h-full rounded-[6px] transition-all duration-300 ${barTone}`}
+                        className={`h-full rounded-lg transition-all duration-300 ${barTone}`}
                         style={{ width: `${usagePct}%` }}
                       />
                     </div>
@@ -192,15 +191,6 @@ export function OverviewPanel({ overview }: { overview: OwnerOverview }) {
               </div>
             )}
           </div>
-
-          <div className="hidden h-28 w-28 shrink-0 sm:block">
-            <CharacterStage
-              name="vault-keeper"
-              alt="Vault keeper overseeing storage limits"
-              size={96}
-              tone="violet"
-            />
-          </div>
         </div>
       </section>
 
@@ -215,7 +205,7 @@ export function OverviewPanel({ overview }: { overview: OwnerOverview }) {
               <Link
                 key={card.label}
                 href={card.href}
-                className="cairn-enter cairn-card group flex flex-col justify-between rounded-[14px] bg-surface-lowest p-5 shadow-soft hover:shadow-lift focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="pm-enter pm-card group flex flex-col justify-between rounded-2xl bg-surface-lowest p-5 border shadow-soft hover:shadow-lift focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 style={{ animationDelay: `${80 + index * 45}ms` }}
               >
                 <div>
@@ -223,11 +213,11 @@ export function OverviewPanel({ overview }: { overview: OwnerOverview }) {
                     <span className="text-[12px] font-semibold tracking-[0.4px] text-ink-muted uppercase">
                       {card.label}
                     </span>
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] bg-surface-container text-primary">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-surface-container text-primary">
                       <Icon aria-hidden="true" className="h-4 w-4" />
                     </span>
                   </div>
-                  <p className="mt-3 font-display text-[28px] leading-[34px] tracking-[-0.4px] text-ink">
+                  <p className="mt-3 font-display font-semibold text-[28px] leading-[34px] tracking-[-0.4px] text-ink">
                     {card.value}
                   </p>
                 </div>
@@ -246,12 +236,12 @@ export function OverviewPanel({ overview }: { overview: OwnerOverview }) {
 
       <section
         aria-labelledby="limits-heading"
-        className="cairn-enter rounded-[14px] bg-surface-lowest p-6 shadow-soft"
+        className="pm-enter rounded-2xl bg-surface-lowest p-6 border shadow-soft"
         style={{ animationDelay: "310ms" }}
       >
         <h2
           id="limits-heading"
-          className="font-display text-[22px] leading-7 tracking-[-0.3px] text-ink"
+          className="font-display font-semibold text-[22px] leading-7 tracking-[-0.3px] text-ink"
         >
           Configured operating limits
         </h2>
@@ -262,7 +252,7 @@ export function OverviewPanel({ overview }: { overview: OwnerOverview }) {
 
         <dl className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {limitItems.map((item) => (
-            <div key={item.label} className="rounded-[10px] bg-surface-low px-4 py-3">
+            <div key={item.label} className="rounded-xl bg-surface-low px-4 py-3">
               <dt className="text-[12px] font-semibold tracking-[0.4px] text-ink-muted uppercase">
                 {item.label}
               </dt>

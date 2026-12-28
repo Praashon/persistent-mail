@@ -11,5 +11,6 @@ next-env.d.ts
 .directory
 .data/
 
-# Raw Stitch design exports (reference only; deduplicated assets live in public/images/cairn)
+# Raw Stitch design exports (reference only)
 stitch_tempmail_designs/
+Design-Files/

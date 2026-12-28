@@ -49,7 +49,7 @@ export function OnboardingForm({ email }: { email: string }) {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>
-      <div className="rounded-[10px] bg-surface-low px-4 py-3 text-[13px] text-ink-muted">
+      <div className="rounded-xl bg-surface-low px-4 py-3 text-[13px] text-ink-muted">
         Signed in as <span className="font-mono font-medium text-ink">{email}</span>
       </div>
 
@@ -76,7 +76,7 @@ export function OnboardingForm({ email }: { email: string }) {
 
       <label
         htmlFor={`${formId}-disclosure`}
-        className="flex cursor-pointer items-start gap-3 rounded-[10px] bg-warning p-4 text-[14px] leading-[22px] text-on-warning focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary"
+        className="flex cursor-pointer items-start gap-3 rounded-xl bg-secondary p-4 text-[14px] leading-[22px] text-on-secondary focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary"
       >
         <input
           id={`${formId}-disclosure`}

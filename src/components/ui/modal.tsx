@@ -6,8 +6,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
 /**
- * Modal built on the native <dialog> element (focus containment + Escape),
- * with a 3D pop entrance.
+ * Modal built on the native <dialog> element (focus containment + Escape).
  */
 export function Modal({
   open,
@@ -45,21 +44,21 @@ export function Modal({
         onClose();
       }}
       aria-labelledby="pm-modal-title"
-      className="m-auto w-[min(520px,calc(100vw-2rem))] rounded-[14px] bg-transparent p-0 text-ink backdrop:bg-[rgb(27_27_32/0.45)] backdrop:backdrop-blur-[2px]"
+      className="m-auto w-[min(520px,calc(100vw-2rem))] rounded-2xl bg-transparent p-0 text-ink backdrop:bg-black/40"
     >
       {open ? (
-        <div className="cairn-pop rounded-[14px] bg-surface-lowest p-6 shadow-lift">
+        <div className="pm-pop rounded-2xl border bg-surface-lowest p-6 shadow-lift">
           <div className="mb-4 flex items-start justify-between gap-4">
             <h2
               id="pm-modal-title"
-              className="font-display text-[22px] leading-7 tracking-[-0.3px]"
+              className="font-display font-semibold text-[22px] leading-7 tracking-[-0.3px]"
             >
               {title}
             </h2>
             <button
               type="button"
               onClick={onClose}
-              className="rounded-[6px] p-1 text-ink-muted hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="rounded-lg p-1 text-ink-muted hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               aria-label="Close dialog"
             >
               <X aria-hidden="true" className="h-5 w-5" />

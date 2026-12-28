@@ -103,19 +103,24 @@ export function UsersClient({ currentOwnerId }: { currentOwnerId: string }) {
 
       <section
         aria-label="User accounts"
-        className="cairn-enter overflow-hidden rounded-[14px] bg-surface-lowest shadow-soft"
+        className="pm-enter overflow-hidden rounded-2xl bg-surface-lowest border shadow-soft"
       >
         {loading && users.length === 0 ? (
           <div className="px-6 py-12 text-center text-[14px] text-ink-muted">Loading accounts…</div>
         ) : users.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-14 text-center">
-            <span className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-[10px] bg-surface-container text-primary">
+            <span className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-surface-container text-primary">
               <Users aria-hidden="true" className="h-6 w-6" />
             </span>
-            <p className="font-display text-[18px] text-ink">No user accounts found</p>
+            <p className="font-display font-semibold text-[18px] text-ink">
+              No user accounts found
+            </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div
+            tabIndex={0}
+            className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+          >
             <table className="w-full min-w-[820px] border-collapse text-left text-[14px]">
               <thead className="bg-surface-low text-[12px] font-semibold tracking-[0.4px] text-ink-muted uppercase">
                 <tr>
@@ -200,7 +205,7 @@ export function UsersClient({ currentOwnerId }: { currentOwnerId: string }) {
                             </Button>
                             <span
                               id={`protected-reason-${user.id}`}
-                              className="text-[11px] text-outline"
+                              className="text-[11px] text-ink-muted"
                             >
                               {protectionReason}
                             </span>

@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
+import { type ButtonVariant, buttonClass } from "@/components/ui/button";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/ui/toast";
 
@@ -13,7 +14,7 @@ export async function copyText(value: string): Promise<boolean> {
   }
 }
 
-/** Copy button with a 3D flip-to-check confirmation and toast feedback. */
+/** Copy button that swaps to a check mark and shows a toast. */
 export function CopyButton({
   value,
   label = "Copy",
@@ -27,7 +28,7 @@ export function CopyButton({
   copiedMessage?: string;
   className?: string;
   showLabel?: boolean;
-  variant?: "tonal" | "primary" | "ghost";
+  variant?: ButtonVariant;
 }) {
   const { notify } = useToast();
   const [copied, setCopied] = useState(false);
@@ -56,30 +57,16 @@ export function CopyButton({
     timer.current = window.setTimeout(() => setCopied(false), 1600);
   }, [copiedMessage, notify, value]);
 
-  const tone =
-    variant === "primary"
-      ? "bg-primary text-on-primary shadow-teal"
-      : variant === "ghost"
-        ? "bg-transparent text-ink hover:bg-surface-container"
-        : "bg-surface-container text-ink hover:bg-surface-high shadow-soft";
-
+  const Icon = copied ? Check : Copy;
   return (
     <button
       type="button"
       onClick={onCopy}
       aria-label={showLabel ? undefined : label}
-      className={`cairn-btn inline-flex h-8 items-center gap-1.5 rounded-[6px] px-2.5 text-[12px] font-semibold tracking-[0.4px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${tone} ${className}`}
+      title={showLabel ? undefined : label}
+      className={buttonClass(variant, showLabel ? "sm" : "icon", className)}
     >
-      <span
-        key={copied ? "copied" : "idle"}
-        className={copied ? "cairn-flip inline-flex" : "inline-flex"}
-      >
-        {copied ? (
-          <Check aria-hidden="true" className="h-3.5 w-3.5 text-success" />
-        ) : (
-          <Copy aria-hidden="true" className="h-3.5 w-3.5" />
-        )}
-      </span>
+      <Icon aria-hidden="true" className="h-3.5 w-3.5" />
       {showLabel ? <span>{copied ? "Copied" : label}</span> : null}
     </button>
   );

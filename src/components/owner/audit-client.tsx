@@ -115,7 +115,7 @@ export function AuditClient() {
 
       <section
         aria-label="Audit events"
-        className="cairn-enter overflow-hidden rounded-[14px] bg-surface-lowest shadow-soft"
+        className="pm-enter overflow-hidden rounded-2xl bg-surface-lowest border shadow-soft"
       >
         {loading && events.length === 0 ? (
           <div className="px-6 py-12 text-center text-[14px] text-ink-muted">
@@ -123,13 +123,18 @@ export function AuditClient() {
           </div>
         ) : events.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-14 text-center">
-            <span className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-[10px] bg-surface-container text-primary">
+            <span className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-surface-container text-primary">
               <ScrollText aria-hidden="true" className="h-6 w-6" />
             </span>
-            <p className="font-display text-[18px] text-ink">No audit events recorded yet</p>
+            <p className="font-display font-semibold text-[18px] text-ink">
+              No audit events recorded yet
+            </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div
+            tabIndex={0}
+            className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+          >
             <table className="w-full min-w-[860px] border-collapse text-left text-[13px]">
               <thead className="bg-surface-low text-[12px] font-semibold tracking-[0.4px] text-ink-muted uppercase">
                 <tr>
@@ -169,7 +174,7 @@ export function AuditClient() {
                         )}
                       </td>
                       <td className="px-5 py-3.5">
-                        <span className="rounded-[6px] bg-surface-container px-2 py-0.5 font-mono text-[12px] font-semibold text-ink">
+                        <span className="rounded-lg bg-surface-container px-2 py-0.5 font-mono text-[12px] font-semibold text-ink">
                           {event.action}
                         </span>
                       </td>
@@ -178,7 +183,7 @@ export function AuditClient() {
                           <div className="font-semibold text-ink">{event.targetType}</div>
                           {event.targetId ? (
                             <div
-                              className="font-mono text-[12px] text-outline"
+                              className="font-mono text-[12px] text-ink-muted"
                               title={event.targetId}
                             >
                               {shortId(event.targetId)}
@@ -189,17 +194,17 @@ export function AuditClient() {
                       <td className="px-5 py-3.5">
                         {formatted ? (
                           <div>
-                            <pre className="max-h-40 max-w-[380px] overflow-x-auto overflow-y-auto rounded-[6px] bg-surface-low px-3 py-2 font-mono text-[12px] leading-[18px] whitespace-pre-wrap break-words text-ink-muted">
+                            <pre className="max-h-40 max-w-[380px] overflow-x-auto overflow-y-auto rounded-lg bg-surface-low px-3 py-2 font-mono text-[12px] leading-[18px] whitespace-pre-wrap break-words text-ink-muted">
                               {formatted.text}
                             </pre>
                             {formatted.truncated ? (
-                              <span className="mt-1 block text-[11px] text-outline">
+                              <span className="mt-1 block text-[11px] text-ink-muted">
                                 Truncated to {MAX_METADATA_CHARS} characters
                               </span>
                             ) : null}
                           </div>
                         ) : (
-                          <span className="text-outline">—</span>
+                          <span className="text-ink-muted">—</span>
                         )}
                       </td>
                     </tr>
