@@ -38,6 +38,21 @@ export const RATE_LIMIT_PRESETS = {
     limit: 20,
     windowSeconds: 600,
   },
+  device_pairing_code: {
+    scope: "device_pairing_code",
+    limit: 10,
+    windowSeconds: 3_600,
+  },
+  device_pair: {
+    scope: "device_pair",
+    limit: 10,
+    windowSeconds: 3_600,
+  },
+  device_push: {
+    scope: "device_push",
+    limit: 30,
+    windowSeconds: 3_600,
+  },
   owner_mutation: {
     scope: "owner_mutation",
     limit: 60,

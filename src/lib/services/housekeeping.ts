@@ -3,6 +3,7 @@ import { AUDIT_RETENTION_DAYS, INVITE_REQUEST_RETENTION_DAYS } from "@persistent
 import type { DbClient } from "@/lib/db/client";
 
 const BEARER_PREFIX = "Bearer ";
+const REVOKED_DEVICE_RETENTION_DAYS = 30;
 
 export interface HousekeepingResult {
   executedAt: string;
@@ -12,6 +13,8 @@ export interface HousekeepingResult {
     inviteCodes: number;
     webhookNonces: number;
     rateLimits: number;
+    devicePairingCodes: number;
+    deviceTokens: number;
   };
 }
 
@@ -46,6 +49,11 @@ export async function runHousekeeping(
     now.getTime() - AUDIT_RETENTION_DAYS * 86_400_000,
   ).toISOString();
 
+  const pairingCodeCutoffIso = new Date(now.getTime() - 86_400_000).toISOString();
+  const deviceTokenCutoffIso = new Date(
+    now.getTime() - REVOKED_DEVICE_RETENTION_DAYS * 86_400_000,
+  ).toISOString();
+
   return db.withTransaction(async (tx) => {
     const inviteRequests = await tx.query("DELETE FROM invite_requests WHERE created_at < $1", [
       inviteRequestCutoffIso,
@@ -58,6 +66,13 @@ export async function runHousekeeping(
       nowIso,
     ]);
     const rateLimits = await tx.query("DELETE FROM rate_limits WHERE expires_at < $1", [nowIso]);
+    const devicePairingCodes = await tx.query(
+      "DELETE FROM device_pairing_codes WHERE expires_at < $1 OR consumed_at < $1",
+      [pairingCodeCutoffIso],
+    );
+    const deviceTokens = await tx.query("DELETE FROM device_tokens WHERE revoked_at < $1", [
+      deviceTokenCutoffIso,
+    ]);
 
     // Intentionally never deletes from `messages` or `inboxes`.
     return {
@@ -68,6 +83,8 @@ export async function runHousekeeping(
         inviteCodes: inviteCodes.rowCount ?? 0,
         webhookNonces: webhookNonces.rowCount ?? 0,
         rateLimits: rateLimits.rowCount ?? 0,
+        devicePairingCodes: devicePairingCodes.rowCount ?? 0,
+        deviceTokens: deviceTokens.rowCount ?? 0,
       },
     };
   });

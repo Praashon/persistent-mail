@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { GET as cronHousekeepingGet } from "@/app/api/cron/housekeeping/route";
 import { POST as inviteRequestsPost } from "@/app/api/invite-requests/route";
 import { POST as invitesRedeemPost } from "@/app/api/invites/redeem/route";
@@ -22,6 +20,7 @@ import {
   setSessionProviderForTests,
 } from "@/lib/auth/session";
 import { createPGliteDbClient, type DbClient, setDbForTests } from "@/lib/db/client";
+import { runMigrations } from "@/lib/db/migrate";
 import { setDatabaseBytesOverrideForTests } from "@/lib/db/quota";
 import { type AppEnv, parseEnv, resetEnvForTests } from "@/lib/env";
 import { AppError } from "@/lib/http/errors";
@@ -41,8 +40,6 @@ import {
   updateUserStatus,
 } from "@/lib/services/owner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-const MIGRATION_PATH = path.resolve(process.cwd(), "db/migrations/0001_initial_schema.sql");
 
 function makeTestEnv(overrides: Record<string, string> = {}): Record<string, string> {
   return {
@@ -72,8 +69,7 @@ function makeTestEnv(overrides: Record<string, string> = {}): Record<string, str
 
 async function setupTestDb(): Promise<DbClient> {
   const db = createPGliteDbClient("memory");
-  const sql = await readFile(MIGRATION_PATH, "utf8");
-  await db.exec(sql);
+  await runMigrations(db);
   return db;
 }
 
@@ -81,7 +77,6 @@ describe("identity, invites, owner controls, and housekeeping", () => {
   let db: DbClient;
   let env: AppEnv;
   let originalEnv: NodeJS.ProcessEnv;
-  let migrationSql: string;
 
   beforeEach(async () => {
     originalEnv = { ...process.env };
@@ -91,11 +86,7 @@ describe("identity, invites, owner controls, and housekeeping", () => {
     }
     resetEnvForTests();
     env = parseEnv(envValues);
-    if (!migrationSql) {
-      migrationSql = await readFile(MIGRATION_PATH, "utf8");
-    }
-    db = createPGliteDbClient("memory");
-    await db.exec(migrationSql);
+    db = await setupTestDb();
     setDbForTests(db);
     setDatabaseBytesOverrideForTests(100_000_000); // 10%
     setSessionProviderForTests(null);
@@ -788,6 +779,8 @@ describe("identity, invites, owner controls, and housekeeping", () => {
           inviteCodes: 0,
           webhookNonces: 0,
           rateLimits: 0,
+          devicePairingCodes: 0,
+          deviceTokens: 0,
         },
       ]);
     });
@@ -876,6 +869,8 @@ describe("identity, invites, owner controls, and housekeeping", () => {
         inviteCodes: 1,
         webhookNonces: 1,
         rateLimits: 1,
+        devicePairingCodes: 0,
+        deviceTokens: 0,
       });
 
       const remainingRequests = await db.query<{ contact_value: string }>(

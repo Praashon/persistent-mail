@@ -5,6 +5,7 @@ import { type DbClient, createPgDbClient } from "@/lib/db/client";
 import { runMigrations } from "@/lib/db/migrate";
 import { setDatabaseBytesOverrideForTests } from "@/lib/db/quota";
 import { AppError } from "@/lib/http/errors";
+import { MAX_DEVICES, createPairingCode, pairDevice } from "@/lib/services/devices";
 import { type InboxEnv, createInbox, deleteInbox } from "@/lib/services/inboxes";
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();
@@ -49,6 +50,9 @@ describe.skipIf(!testDatabaseUrl)("concurrent inbox lifecycle (Postgres)", () =>
         createdUserIds,
       ]);
       await db.query("DELETE FROM inboxes WHERE user_id = ANY($1::uuid[])", [createdUserIds]);
+      await db.query("DELETE FROM audit_events WHERE actor_user_id = ANY($1::uuid[])", [
+        createdUserIds,
+      ]);
       await db.query("DELETE FROM users WHERE id = ANY($1::uuid[])", [createdUserIds]);
     }
     await db.close();
@@ -171,5 +175,30 @@ describe.skipIf(!testDatabaseUrl)("concurrent inbox lifecycle (Postgres)", () =>
         });
       }
     }
+  });
+
+  it("pairs one device per code and never exceeds the device cap under concurrency", async () => {
+    const userId = await seedUser("pair-conc");
+    const env = { AUTH_SECRET: "test-auth-secret", MAIL_DOMAIN: "in.example.test" };
+    const mint = async () => (await createPairingCode(db, userId)).code.replaceAll("-", "");
+    const pair = (code: string) =>
+      pairDevice(db, env, { code, deviceLabel: "Phone", clientIp: randomUUID() });
+    const failures = (results: PromiseSettledResult<unknown>[]) =>
+      results.flatMap((r) => (r.status === "rejected" ? [(r.reason as AppError).code] : []));
+
+    const code = await mint();
+    const sameCode = await Promise.allSettled(Array.from({ length: 5 }, () => pair(code)));
+    expect(failures(sameCode)).toEqual(Array(4).fill("INVALID_PAIRING_CODE"));
+
+    // One slot is left, and four different codes race for it.
+    await db.query(
+      `INSERT INTO device_tokens (id, user_id, token_hash, device_label)
+       SELECT gen_random_uuid(), $1, md5(random()::text) || md5(random()::text), 'filler'
+       FROM generate_series(1, $2::int)`,
+      [userId, MAX_DEVICES - 2],
+    );
+    const codes = await Promise.all(Array.from({ length: 4 }, mint));
+    const lastSlot = await Promise.allSettled(codes.map(pair));
+    expect(failures(lastSlot)).toEqual(Array(3).fill("DEVICE_LIMIT"));
   });
 });

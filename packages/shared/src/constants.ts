@@ -24,6 +24,7 @@ export const INVITE_REQUEST_RETENTION_DAYS = 30;
 export const AUDIT_RETENTION_DAYS = 90;
 export const RATE_LIMIT_BUCKET_TTL_HOURS = 48;
 export const EVICTION_WARNING_THRESHOLD = 90;
+export const PAIRING_CODE_TTL_SECONDS = 300;
 
 export const WEBHOOK_HEADERS = {
   timestamp: "x-pm-timestamp",

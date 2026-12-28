@@ -6,6 +6,8 @@ Persistent Mail is a receive-only email alias and inbox service for one person: 
 
 **Owner decision, 2026-12-28 — personal mode.** The original plan allowed the owner plus up to 9 invited accounts. The owner replaced that with a single-user deployment: 1 account, 30 active inboxes (raised from 15 the same day), a 180-day session that renews while in use, no invite flow, and no Turnstile. The invite tables, services, and owner-side routes remain in the repository but nothing public reaches them. Restoring multi-user access needs a new owner decision.
 
+**Owner decision, 2026-12-28 — Android companion app.** The owner added a personal native Android app for the same single account. It is paired from a signed-in browser and uses its own revocable device token. Phase 1 is the backend, the pairing dialog, and push delivery; the app itself is a later phase. See "Android companion app" in section 4.
+
 The service is private and owner-only. It is not an unlimited public service, is not guaranteed to remain free, and has no uptime or delivery SLA. The owner can inspect all messages, and the sign-in page and privacy notice say so.
 
 ### Explicit boundaries
@@ -26,6 +28,7 @@ These are the initial MVP defaults. Keep limits configurable where useful, but d
 | Audience | Owner only (1 account) |
 | Inbox count | Up to 30 active inboxes |
 | Session | 180 days, renewed about once a day while the app is in use (`SESSION_MAX_AGE_DAYS`, 1–365) |
+| Paired Android devices | Up to 10 active; a device token works until it is revoked |
 | Inbox address | A name the owner chooses (2–64 characters), or a random 26-character Base32 local part with 128 bits of CSPRNG entropy |
 | Address lifetime | No time expiry; stays reserved after deletion and is never reassigned |
 | Message retention | Newest 100 messages per inbox; the 101st evicts the oldest |
@@ -45,7 +48,7 @@ Use Google OAuth for app identity, through the currently supported Auth.js integ
 
 The owner identity is configured as an allowlisted email in server-side configuration (`OWNER_EMAIL`). The first sign-in with that verified email creates the owner account; every other account is rejected and nothing is stored for it. There is no invite flow: the landing page has no request form, `/onboarding` redirects, and the public invite endpoints return 404.
 
-Sessions last 180 days by default. Signed-in pages call the Auth.js session endpoint about once a day, which re-issues the cookie for another full period, so a device signs out only after 180 days without use or an explicit sign-out. Sessions are signed tokens with no server-side revocation list: rotating `AUTH_SECRET` signs out every device.
+Sessions last 180 days by default. Signed-in pages call the Auth.js session endpoint about once a day, which re-issues the cookie for another full period, so a device signs out only after 180 days without use or an explicit sign-out. Sessions are signed tokens with no server-side revocation list: rotating `AUTH_SECRET` signs out every browser. Paired Android devices use separate tokens and are signed out only by revoking them.
 
 ### Owner access and privacy
 
@@ -117,6 +120,18 @@ Reserved names such as `hi` rely on their own Cloudflare routing rules, which ta
   - Notifications show the sender and subject. A per-device "hide details" setting, off at first, replaces them with "New email" before anything leaves the server.
   - The server sends only to known push services over HTTPS: `fcm.googleapis.com`, `*.push.services.mozilla.com`, `*.push.apple.com`, and `*.notify.windows.com`. Log counts only, never senders, subjects, or device addresses.
   - Signing out turns push off on that device.
+
+#### Android companion app
+
+- **Pairing.** `POST /api/devices/pairing-codes`, from a signed-in browser only, returns a 16-character Crockford Base32 code (80 random bits, shown as `XXXX-XXXX-XXXX-XXXX`) that works once and expires after 5 minutes. The browser shows it as text and as a QR code holding `{"v":1,"baseUrl":"…","code":"…"}`, drawn locally. `POST /api/devices/pair` exchanges the code for a device token. It needs no session, because the code is the proof. A full or disabled account does not use up the code.
+- **Device tokens.** `pm_dev_` plus 256 random bits, sent as `Authorization: Bearer`. Codes and tokens are stored only as SHA-256 hashes, and a token is shown once. At most 10 active devices per account. Tokens do not expire; revoking one takes effect on its next request.
+- **Access.** A device token reaches the account's own inbox, message, and `/api/devices/current` routes. It is refused with 403 on every `/api/owner/**` route, when creating pairing codes, when listing or revoking other devices, and on browser push settings. A request with any bearer header never falls back to the session cookie.
+- **Management.** The "Mobile app" dialog lists active devices and revokes them. A device can revoke itself. Pairing and revoking are audit-logged with the device name, never a code or token.
+- **Push.** Firebase Cloud Messaging HTTP v1 (free Spark plan), called directly without the Firebase SDK. It follows the background push rules above: the same `after()` hook, one attempt, no retry, a 5-second deadline (covering sign-in to Google and all sends), `hide_details`, and counts-only logs. Browsers and phones share the limit of 20 per 10 minutes, and an email sent to both counts once. A `404` or `UNREGISTERED` answer clears that device's push address. A push address belongs to one device row at a time, so pairing a phone again does not notify it twice.
+- **Privacy.** Unlike Web Push, FCM messages are not end-to-end encrypted: Google can read the sender and subject unless details are hidden. The privacy notice says so.
+
+#### Retention warning
+
 - Warn at 90 messages that the next incoming message will evict the oldest. Automatic eviction still occurs when the 101st message arrives, whether or not the user is online.
 
 ## 5. Database contract
@@ -135,12 +150,14 @@ The invite tables stay in the schema so personal mode needs no migration; nothin
 - `webhook_nonces`: nonce primary key, timestamp/expiry, consumed timestamp. Prune expired rows opportunistically during webhook requests; messages themselves have no TTL.
 - `rate_limits`: scope, HMAC-hashed client identifier or account ID, fixed-window start, count, expiry. Enforce limits with atomic upserts; do not store raw IP addresses.
 - `push_subscriptions`: UUID, user FK (deleted with the user), unique HTTPS endpoint, `p256dh` and `auth` keys, `hide_details`, created/updated timestamps. Treat endpoints as private.
+- `device_pairing_codes`: UUID, user FK (deleted with the user), unique SHA-256 code hash, expiry, consumed and created timestamps. Never store the raw code.
+- `device_tokens`: UUID, user FK (deleted with the user), unique SHA-256 token hash, device label (1–64 characters), optional FCM push address, `hide_details`, last-used, revoked, created, and updated timestamps. Never store the raw token; treat push addresses as private.
 - `audit_events`: UUID, actor, action, target type/ID, timestamp, bounded metadata. Exclude message bodies, access tokens, invite codes, and secrets; retain audit events for 90 days.
 - `service_state`: one locked singleton row used to enforce global account and inbox caps atomically.
 
 Normalize address local parts to lowercase before insert and lookup. Enforce uniqueness in Postgres rather than relying on random probability; retry a random-address collision at most five times, then return a safe temporary error. Lock the singleton service-state row and owner row when creating accounts/inboxes so global and per-account caps remain correct under concurrency. Lock the inbox row before inserting and trimming messages so concurrent deliveries cannot exceed the retention cap.
 
-Use these initial fixed-window limits: at most 30 inbox creation attempts per account per hour (with the 30-active-inbox cap still enforced); at most 10 exports per account per minute; at most 30 push registrations per account per hour; at most 20 push notifications per account per 10 minutes; at most 60 owner-panel mutations per minute. Expire rate-limit buckets after 48 hours and clean them in the daily housekeeping job.
+Use these initial fixed-window limits: at most 30 inbox creation attempts per account per hour (with the 30-active-inbox cap still enforced); at most 10 exports per account per minute; at most 30 push registrations per account per hour; at most 20 push notifications per account per 10 minutes, browsers and phones together; at most 10 pairing codes per account per hour; at most 10 pairing attempts per client address per hour; at most 30 device push changes per account per hour; at most 60 owner-panel mutations per minute. Expire rate-limit buckets after 48 hours and clean them in the daily housekeeping job.
 
 ## 6. Storage and provider limits
 
@@ -148,7 +165,7 @@ The Neon Free plan currently documents 100 CU-hours, 1 GB Postgres storage, and 
 
 Implement admin-visible database usage and provider error status. Warn before storage approaches the cap. Stop provisioning at the configured account/inbox cap and when database usage reaches 75% of the current quota. At 90%, pause message writes with a clear operational alert and fail inbound processing so sender retry/bounce behavior is visible; never acknowledge a message that was not durably stored. User exports and deletion are the remediation path. Avoid hidden paid overages.
 
-Use one protected daily Vercel schedule to remove invite requests older than 30 days, audit events older than 90 days, expired invite-code rows, expired webhook nonces, and stale rate-limit buckets. It must never delete inbox messages. Verify the current Vercel Hobby scheduling limits before choosing the implementation. If scheduled cleanup cannot run, do not claim an exact request/audit deletion deadline in the UI until an equivalent cleanup path is available.
+Use one protected daily Vercel schedule to remove invite requests older than 30 days, audit events older than 90 days, expired invite-code rows, expired webhook nonces, stale rate-limit buckets, pairing codes used or expired more than 1 day ago, and device tokens revoked more than 30 days ago. It must never delete inbox messages. Verify the current Vercel Hobby scheduling limits before choosing the implementation. If scheduled cleanup cannot run, do not claim an exact request/audit deletion deadline in the UI until an equivalent cleanup path is available.
 
 ## 7. Security, abuse, and rendering requirements
 
@@ -177,6 +194,8 @@ Required checks before calling implementation complete:
 - Custom names are validated and normalized; reserved, active, and previously deleted names are rejected; an omitted name produces a random address.
 - Only the configured owner can sign in; every other Google account is rejected, including any user row left over from invite mode. Owner access produces audit events.
 - A push that fails, times out, or cannot be scheduled leaves the webhook response and the stored message unchanged. Endpoints outside the push allowlist and malformed keys are rejected with 400.
+- A pairing code works once, expires after 5 minutes, and is rate-limited; the 11th device is refused. A revoked or invalid device token gets 401 even beside a valid cookie, and a valid one gets 403 on owner and pairing-code routes. No raw code or token is stored.
+- FCM failures, timeouts, and bad settings never affect the webhook response, the stored message, or browser push.
 - `/api/invite-requests` and `/api/invites/redeem` return 404.
 - The session lasts `SESSION_MAX_AGE_DAYS` and renews while the app is in use. A temporary database failure during renewal does not sign the owner out.
 - At 100 messages, insertion of the 101st keeps exactly the newest 100. Export, delete, clear, and warning-at-90 behavior work. Clearing keeps the inbox active and never touches another inbox.
@@ -202,6 +221,7 @@ Document these variables in `.env.example` with placeholder values only:
 - `SESSION_MAX_AGE_DAYS` (default 180, allowed 1–365)
 - `TURNSTILE_SECRET_KEY` and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (optional; unused in personal mode)
 - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` (optional; all three are needed for background push)
+- `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, and `FCM_PRIVATE_KEY` (optional; all three, from one service account key, are needed for Android push)
 - `MAX_ACCOUNTS` (default 1)
 - `MAX_INBOXES_PER_ACCOUNT` (default 30)
 - `MAX_ACTIVE_INBOXES_GLOBAL` (default 30)

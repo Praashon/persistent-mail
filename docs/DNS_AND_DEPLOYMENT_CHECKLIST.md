@@ -112,6 +112,10 @@ Vercel with distinct values for **Preview** and **Production**:
       `openssl rand -hex 24`)
 - [ ] Optional, for background push: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (sensitive), and
       `VAPID_SUBJECT` (the app's `https://` URL). Apply `0002_push_subscriptions.sql` first.
+- [ ] Apply `0003_mobile_devices.sql` **before** deploying the code that uses it, with or without
+      Firebase. Daily housekeeping fails without its tables.
+- [ ] Optional, for Android push: `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, and `FCM_PRIVATE_KEY`
+      (sensitive), from one Firebase service account key.
 - [ ] Optional overrides (confirm defaults or set explicitly):
   - `MAX_ACTIVE_INBOXES_GLOBAL` (default `30`)
   - `DB_QUOTA_BYTES` (default `1000000000`)

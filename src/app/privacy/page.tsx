@@ -47,15 +47,19 @@ const guarantees = [
 const finePrint = [
   {
     title: "What is stored",
-    body: "Your Google account ID and email, your addresses, and each message's sender, subject, headers, text, cleaned HTML, possible codes and links, and attachment names, types, and sizes. For each device with background notifications on, its push address and keys. The app does not store raw IP addresses.",
+    body: "Your Google account ID and email, your addresses, and each message's sender, subject, headers, text, cleaned HTML, possible codes and links, and attachment names, types, and sizes. For each device with background notifications on, its push address and keys. For each paired phone, its name, push address, and when it was last used. The app does not store raw IP addresses.",
   },
   {
     title: "Background notifications",
     body: 'Off until you turn them on for a device. They travel through your browser maker\'s push service (Google, Mozilla, Apple, or Microsoft), encrypted so that only your device can read the sender and subject. Hide details replaces both with "New email" before anything is sent. Signing out turns them off on that device.',
   },
   {
+    title: "Android app",
+    body: 'A phone you pair can read and delete your mail until you revoke it, even after you sign out of the browser. Its notifications travel through Google\'s Firebase service, which can read the sender and subject. Turn on Hide details to send only "New email".',
+  },
+  {
     title: "What is cleaned up",
-    body: "A daily job removes audit entries after 90 days and rate-limit records after 48 hours. It never deletes messages. Sign-in lasts 180 days by default and renews while you use the app.",
+    body: "A daily job removes audit entries after 90 days and rate-limit records after 48 hours. It also removes used or expired pairing codes after a day and revoked phones after 30 days. It never deletes messages. Sign-in lasts 180 days by default and renews while you use the app.",
   },
   {
     title: "What is not promised",
@@ -116,7 +120,7 @@ export default async function PrivacyPage() {
           ))}
         </div>
 
-        <div className="grid gap-x-8 gap-y-8 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-x-8 gap-y-8 md:grid-cols-2 lg:grid-cols-3">
           {finePrint.map((item) => (
             <section key={item.title} className="border-t-2 pt-5">
               <h2 className="text-[15px] font-semibold text-ink">{item.title}</h2>

@@ -37,6 +37,7 @@ import { BrandLink } from "@/components/brand";
 import { AlertsButton } from "@/components/inbox/alerts-button";
 import { MessageDetailPane } from "@/components/inbox/message-detail";
 import { cacheMessage, restoreMessage } from "@/components/inbox/message-state";
+import { MobileAppButton } from "@/components/inbox/mobile-app-button";
 import {
   playChime,
   readAlertPreferences,
@@ -935,6 +936,7 @@ export function InboxWorkspace({
                   <ShieldCheck aria-hidden="true" className="h-4 w-4" />
                 </Link>
               ) : null}
+              <MobileAppButton />
               <ThemeToggle />
               <SignOutForm>
                 <button

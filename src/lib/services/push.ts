@@ -177,16 +177,19 @@ export async function deletePushSubscriptions(
   return result.rows.length;
 }
 
-interface PushTargetRow extends Record<string, unknown> {
+export interface NotificationSource extends Record<string, unknown> {
+  hide_details: boolean;
+  envelope_from: string | null;
+  sender: string | null;
+  subject: string | null;
+}
+
+interface PushTargetRow extends NotificationSource {
   id: string;
   user_id: string;
   endpoint: string;
   p256dh: string;
   auth: string;
-  hide_details: boolean;
-  envelope_from: string | null;
-  sender: string | null;
-  subject: string | null;
 }
 
 export type SendPush = (
@@ -222,16 +225,35 @@ const shorten = (value: string, max: number) => {
   return characters.length > max ? `${characters.slice(0, max - 1).join("")}…` : value;
 };
 
-function buildPayload(row: PushTargetRow, message: { messageId: string; inboxId: string }): string {
-  const common = { url: `/inboxes/${message.inboxId}`, tag: message.messageId };
+/** What a notification says, or nothing personal when the device hides details. */
+export function buildNotificationText(row: NotificationSource): { title: string; body: string } {
   if (row.hide_details) {
-    return JSON.stringify({ title: "New email", body: "", ...common });
+    return { title: "New email", body: "" };
   }
-  return JSON.stringify({
+  return {
     title: shorten(parseSenderDisplay(row.sender, row.envelope_from).name, MAX_TITLE_LENGTH),
     body: shorten(row.subject?.trim() || "(No subject)", MAX_BODY_LENGTH),
-    ...common,
+  };
+}
+
+function buildPayload(row: PushTargetRow, message: { messageId: string; inboxId: string }): string {
+  return JSON.stringify({
+    ...buildNotificationText(row),
+    url: `/inboxes/${message.inboxId}`,
+    tag: message.messageId,
   });
+}
+
+export type PushLimiter = (userId: string) => Promise<boolean>;
+
+/** One limiter per message: browsers and phones share it, so an email counts only once. */
+export function createPushLimiter(db: DbClient): PushLimiter {
+  let decision: Promise<boolean> | undefined;
+  return (userId) =>
+    (decision ??= consumeRateLimit(db, {
+      ...RATE_LIMIT_PRESETS.push_send,
+      identifierHash: userId,
+    }).then((limit) => limit.allowed));
 }
 
 /**
@@ -243,6 +265,7 @@ export async function notifyNewMessage(
   config: PushConfig,
   message: { messageId: string; inboxId: string },
   send: SendPush = sendWebPush,
+  allowPush: PushLimiter = createPushLimiter(db),
 ): Promise<void> {
   try {
     const { rows } = await db.query<PushTargetRow>(
@@ -264,11 +287,7 @@ export async function notifyNewMessage(
       return;
     }
 
-    const limit = await consumeRateLimit(db, {
-      ...RATE_LIMIT_PRESETS.push_send,
-      identifierHash: first.user_id,
-    });
-    if (!limit.allowed) {
+    if (!(await allowPush(first.user_id))) {
       console.info(JSON.stringify({ event: "push_skipped", reason: "rate_limited" }));
       return;
     }

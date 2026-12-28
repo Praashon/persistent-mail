@@ -1,6 +1,7 @@
 # Handoff
 
-Last updated: 2026-12-28. Status: **deployed and live-verified**.
+Last updated: 2026-12-28. Status: **deployed and live-verified** up to `fa5be48`.
+Phase 1 of the Android app is implemented locally but not deployed.
 [`PLAN.md`](../PLAN.md) is the canonical specification.
 
 ## Current architecture
@@ -9,8 +10,8 @@ Last updated: 2026-12-28. Status: **deployed and live-verified**.
   JSON routes under `src/app/api`.
 - **Sign-in:** Google OAuth through Auth.js. Only `OWNER_EMAIL` can sign in. Sessions are signed
   JWT cookies; access checks re-read the user row from the database on every request.
-- **Database:** Neon Postgres in preview/production, PGlite locally. One migration,
-  `db/migrations/0001_initial_schema.sql`.
+- **Database:** Neon Postgres in preview/production, PGlite locally. Three migrations in
+  `db/migrations`; `0001` and `0002` are applied on Neon, `0003` is not.
 - **Mail ingress:** the live Cloudflare Email Worker is `workers/mailto-router`. It signs each raw
   message and posts it to `/api/webhooks/email`, which verifies, parses, sanitizes, and stores it.
 - **Housekeeping:** daily Vercel cron to `/api/cron/housekeeping`.
@@ -67,8 +68,26 @@ which has no fetch handler. With background push on, the page leaves notificatio
 register, and remove devices. The alerts window (`alerts-button.tsx`, `push-client.ts`) turns push on per
 device, hides details, or turns it off everywhere. `sign-out-form.tsx` turns it off before signing out.
 `public/notify-sw.js` shows notifications and opens the inbox; `src/app/manifest.ts` makes the app
-installable. Without the keys, the switch is not shown. To turn it on: apply
-`db/migrations/0002_push_subscriptions.sql`, then set the three `VAPID_*` variables.
+installable. Without the keys, the switch is not shown. In production the migration is applied and the
+three `VAPID_*` variables are set.
+
+## Android companion app, phase 1
+
+Backend and pairing dialog only; there is no Android app yet. The rules are in `PLAN.md` section 4.
+
+- `src/lib/services/devices.ts` and `/api/devices/**` handle pairing, listing, revoking, and push
+  settings. `mobile-app-button.tsx` is the dialog, drawing its QR code with `qrcode.react`.
+- `getOptionalSession()` handles any `Bearer` header before the cookie and sets `user.deviceId`.
+  `requireActiveUser()` accepts devices. Use `requireWebSession()` for anything a phone must not do;
+  `requireOwner()` already includes it.
+- `src/lib/services/fcm.ts` sends Android push with `node:crypto` and `fetch`. The webhook starts it
+  beside Web Push in one `after()` call, sharing one rate-limit count per email.
+- Google has deprecated the FCM `token` field in favor of `fid`. The server sends `token`, which accepts
+  both for now, so the app may register either kind of ID. Plan a switch to `fid`.
+
+To deploy (needs owner approval): apply `0003_mobile_devices.sql` on Neon **first**, because daily
+housekeeping fails without its tables, then deploy. Android push stays off until the three `FCM_*`
+variables are set.
 
 ## Performance
 
@@ -89,13 +108,15 @@ installable. Without the keys, the switch is not shown. To turn it on: apply
 ## Verified on 2026-12-28
 
 - Lint, format check, type-check, app tests, worker tests, and production build pass.
-- The 4 Postgres concurrency tests pass against a disposable Postgres 17 container. They are skipped
+- The 5 Postgres concurrency tests, including simultaneous pairing, pass against a disposable Postgres 17 container. They are skipped
   unless `TEST_DATABASE_URL` is set.
 - Local dev server with Postgres 17 and headless Chromium: owner sign-in, non-owner rejection,
   180-day cookie, daily renewal, session surviving a stopped database, 15-inbox limit, sign-out.
 - `mailto-router` in the local Workers runtime (`wrangler dev`) against the app: delivery to a custom
   name, rejection of unknown, reserved, and foreign addresses, the forward, and a temporary failure
   while the app was down.
+- Android phase 1 on a local dev server with headless Chromium: pairing, QR content, code reuse and
+  expiry, token access and refusals, revoking. FCM was tested only against a stand-in for Google.
 
 ## Live in production
 
@@ -108,7 +129,7 @@ The owner confirmed on 2026-12-28 that Vercel, Google OAuth, Neon Postgres, and 
 
 Real domains, personal addresses, and database identifiers stay out of this repository.
 
-Not yet confirmed: a successful scheduled housekeeping run, Worker CPU time against the 10 ms limit
+Not yet confirmed: a real push notification from production, a successful scheduled housekeeping run, Worker CPU time against the 10 ms limit
 on a large message, and screen readers.
 
 ## Next step

@@ -24,7 +24,11 @@ email service.
 - **Clear or delete:** Clearing an inbox permanently deletes its messages and keeps the address
   receiving mail. Deleting an inbox also retires its address for good.
 - **Long sessions:** Sign-in lasts 180 days (`SESSION_MAX_AGE_DAYS`, 1–365) and renews about once a
-  day while the app is in use. Rotating `AUTH_SECRET` signs out every device.
+  day while the app is in use. Rotating `AUTH_SECRET` signs out every browser, but not paired phones.
+- **Android pairing:** The "Mobile app" dialog pairs up to 10 phones with a one-time QR code and
+  revokes them. The Android app itself is not built yet.
+- **Background notifications (optional):** Web Push for browsers and Firebase for paired phones. Both
+  stay off until their keys are set (see `.env.example`).
 - **Receive-only:** No outbound sending, replying, or forwarding.
 - **No attachments stored:** Attachment contents are discarded; only filename, media type, and size
   metadata are retained.
@@ -49,7 +53,7 @@ email service.
 | Layer | Technology |
 | --- | --- |
 | Web app & API | Next.js App Router, React, TypeScript, Tailwind CSS (deployed on Vercel Hobby for non-commercial personal use) |
-| Mail ingress | Cloudflare DNS, Email Routing, and a minimal HMAC-signing Email Worker (`workers/email-ingress`) |
+| Mail ingress | Cloudflare DNS, Email Routing, and a minimal HMAC-signing Email Worker (`workers/mailto-router` in production; `workers/email-ingress` for a dedicated domain) |
 | Database | Neon Postgres in preview/production; embedded PGlite (`pglite://memory` or `pglite://./.data/pglite`) for local dev/tests |
 | Authentication | Google OAuth via Auth.js (`next-auth`) with server-enforced owner allowlist |
 | Scheduled housekeeping | Protected daily Vercel cron (`vercel.json` -> `/api/cron/housekeeping`) |

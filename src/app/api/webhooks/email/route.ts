@@ -1,11 +1,12 @@
 import { getDb } from "@/lib/db/client";
 import { getEnv } from "@/lib/env";
 import { jsonErrorResponse } from "@/lib/http/errors";
+import { getFcmConfig, notifyFcmDevices } from "@/lib/services/fcm";
 import {
   type InboundWebhookResult,
   processInboundEmailWebhook,
 } from "@/lib/services/inbound-email";
-import { getPushConfig, notifyNewMessage } from "@/lib/services/push";
+import { createPushLimiter, getPushConfig, notifyNewMessage } from "@/lib/services/push";
 import { after } from "next/server";
 
 export const runtime = "nodejs";
@@ -33,9 +34,17 @@ function methodNotAllowed(): Response {
 /** Runs after the response is sent. The message is stored by now, so nothing here may fail it. */
 function schedulePush(message: InboundWebhookResult): void {
   try {
-    const config = getPushConfig(getEnv());
-    if (config) {
-      after(() => notifyNewMessage(getDb(), config, message));
+    const webPush = getPushConfig(getEnv());
+    const fcm = getFcmConfig(getEnv());
+    if (webPush || fcm) {
+      after(async () => {
+        const db = getDb();
+        const allowPush = createPushLimiter(db);
+        await Promise.all([
+          webPush && notifyNewMessage(db, webPush, message, undefined, allowPush),
+          fcm && notifyFcmDevices(db, fcm, message, allowPush),
+        ]);
+      });
     }
   } catch {
     console.warn(JSON.stringify({ event: "push_not_scheduled" }));

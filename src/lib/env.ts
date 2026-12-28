@@ -54,6 +54,10 @@ const envSchema = z
     VAPID_PUBLIC_KEY: z.string().trim().default(""),
     VAPID_PRIVATE_KEY: z.string().trim().default(""),
     VAPID_SUBJECT: z.string().trim().default(""),
+    // Checked by getFcmConfig(), for the same reason.
+    FCM_PROJECT_ID: z.string().trim().default(""),
+    FCM_CLIENT_EMAIL: z.string().trim().default(""),
+    FCM_PRIVATE_KEY: z.string().trim().default(""),
     SESSION_MAX_AGE_DAYS: positiveIntWithDefault(DEFAULT_SESSION_MAX_AGE_DAYS, 365),
     MAX_ACCOUNTS: positiveIntWithDefault(DEFAULT_MAX_ACCOUNTS),
     MAX_INBOXES_PER_ACCOUNT: positiveIntWithDefault(DEFAULT_MAX_INBOXES_PER_ACCOUNT),
