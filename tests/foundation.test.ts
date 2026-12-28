@@ -13,7 +13,9 @@ import {
   constantTimeEqualHex,
   encodeBase32128Bit,
   hexToBytes,
+  isReservedLocalPart,
   isSafeLocalPart,
+  isValidCustomLocalPart,
   isValidGeneratedLocalPart,
   isValidLocalPart,
   normalizeEmailAddress,
@@ -117,6 +119,43 @@ describe("packages/shared address helpers", () => {
     expect(isSafeLocalPart("valid.local+tag")).toBe(true);
     expect(isSafeLocalPart("invalid..dot")).toBe(false);
     expect(isValidLocalPart("short")).toBe(false);
+  });
+
+  it("validates custom local parts and keeps every valid one deliverable", () => {
+    for (const valid of ["netflix", "github.alt", "my_site-2", "ab", "a".repeat(64)]) {
+      expect(isValidCustomLocalPart(valid), valid).toBe(true);
+      expect(
+        parseRecipientAddress(`${valid}@mail.example.com`, "mail.example.com")?.localPart,
+      ).toBe(valid);
+    }
+    for (const invalid of [
+      "",
+      "a",
+      "a".repeat(65),
+      ".netflix",
+      "netflix.",
+      "-netflix",
+      "netflix-",
+      "_netflix",
+      "netflix_",
+      "net..flix",
+      "net flix",
+      "net+flix",
+      "net@flix",
+      "netflíx",
+      "netflix\n",
+      "Netflix",
+    ]) {
+      expect(isValidCustomLocalPart(invalid), JSON.stringify(invalid)).toBe(false);
+    }
+  });
+
+  it("recognizes reserved local parts regardless of case and surrounding spaces", () => {
+    for (const reserved of ["hi", "postmaster", "abuse", "mailer-daemon", " HI ", "PostMaster"]) {
+      expect(isReservedLocalPart(reserved), reserved).toBe(true);
+    }
+    expect(isReservedLocalPart("netflix")).toBe(false);
+    expect(isReservedLocalPart("high")).toBe(false);
   });
 });
 

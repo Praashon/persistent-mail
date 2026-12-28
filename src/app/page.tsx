@@ -61,7 +61,7 @@ export default async function LandingPage() {
   const specs = [
     {
       label: "Address format",
-      value: `128-bit lowercase Base32 (26 chars) @ ${config.mailDomain}`,
+      value: `Your own name, or a random 26-character one @ ${config.mailDomain}`,
       tone: "text-primary",
     },
     {
@@ -116,7 +116,7 @@ export default async function LandingPage() {
 
               <p className="max-w-[580px] text-[16px] leading-[26px] text-ink-muted">
                 Persistent Mail is a small, private, receive-only email alias inbox for its owner.
-                Generate random 26-character Base32 addresses on{" "}
+                Name your own addresses, or generate random ones, on{" "}
                 <span className="font-mono text-[14px] text-ink">{config.mailDomain}</span>, keep
                 them across devices with no time-based expiry, and read incoming mail in a
                 locked-down sandbox.

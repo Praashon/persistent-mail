@@ -3,6 +3,8 @@ import {
   EVICTION_WARNING_THRESHOLD,
   LOCAL_PART_ENTROPY_BYTES,
   encodeBase32128Bit,
+  isReservedLocalPart,
+  isValidCustomLocalPart,
   isValidGeneratedLocalPart,
 } from "@persistent-mail/shared";
 import { z } from "zod";
@@ -520,12 +522,32 @@ export async function createInbox(
   env: InboxEnv,
   userId: string,
   opts?: {
+    localPart?: string;
     generateLocalPart?: () => string;
     now?: Date;
   },
 ): Promise<InboxSummary> {
   const validUserId = assertValidUuid(userId, "user");
   const now = opts?.now ?? new Date();
+
+  // Checked before the rate limiter so a typo does not use up an hourly attempt.
+  const customLocalPart = opts?.localPart?.trim().toLowerCase();
+  if (customLocalPart) {
+    if (!isValidCustomLocalPart(customLocalPart)) {
+      throw new AppError(
+        400,
+        "INVALID_LOCAL_PART",
+        "Address name must be 2–64 lowercase letters, numbers, dots, hyphens, or underscores, without leading/trailing punctuation or consecutive dots.",
+      );
+    }
+    if (isReservedLocalPart(customLocalPart)) {
+      throw new AppError(
+        400,
+        "RESERVED_LOCAL_PART",
+        "That address name is reserved and cannot be used.",
+      );
+    }
+  }
 
   const rateLimit = await consumeRateLimit(db, {
     ...RATE_LIMIT_PRESETS.inbox_create,
@@ -588,8 +610,8 @@ export async function createInbox(
     const generator = opts?.generateLocalPart ?? generateRandomLocalPart;
 
     for (let attempt = 0; attempt < MAX_LOCAL_PART_ATTEMPTS; attempt += 1) {
-      const localPart = generator().trim().toLowerCase();
-      if (!isValidGeneratedLocalPart(localPart)) {
+      const localPart = customLocalPart || generator().trim().toLowerCase();
+      if (!customLocalPart && !isValidGeneratedLocalPart(localPart)) {
         throw new AppError(
           500,
           "ADDRESS_ALLOCATION_FAILED",
@@ -616,6 +638,13 @@ export async function createInbox(
         await tx.exec("ROLLBACK TO SAVEPOINT inbox_insert_sp");
         await tx.exec("RELEASE SAVEPOINT inbox_insert_sp");
         if (isUniqueViolation(error)) {
+          if (customLocalPart) {
+            throw new AppError(
+              409,
+              "ADDRESS_ALREADY_TAKEN",
+              "That address is already in use or was previously deleted.",
+            );
+          }
           continue;
         }
         throw error;

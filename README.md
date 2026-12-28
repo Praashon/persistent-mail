@@ -1,7 +1,7 @@
 # Persistent Mail
 
 Persistent Mail is a private, personal, receive-only email alias inbox for a single owner. The owner
-signs in with Google, generates random globally unique addresses on the configured mail domain, and
+signs in with Google, names or randomly generates addresses on the configured mail domain, and
 reads incoming messages across devices.
 
 Repository: <https://github.com/praashon/temp-mail-unlimited>
@@ -18,6 +18,9 @@ email service.
 
 - **Owner-only & capped:** 1 account (`OWNER_EMAIL`) with up to 15 active inboxes. Every other Google
   account is rejected, and there is no invite flow.
+- **Custom or random addresses:** Choose a name (2–64 lowercase letters, digits, dots, hyphens, or
+  underscores) or generate a random 26-character one. `hi`, `postmaster`, `abuse`, and
+  `mailer-daemon` are reserved, and a deleted name can never be used again.
 - **Long sessions:** Sign-in lasts 180 days (`SESSION_MAX_AGE_DAYS`, 1–365) and renews about once a
   day while the app is in use. Rotating `AUTH_SECRET` signs out every device.
 - **Receive-only:** No outbound sending, replying, or forwarding.

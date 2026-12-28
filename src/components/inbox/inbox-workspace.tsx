@@ -15,7 +15,7 @@ import {
   ShieldAlert,
   Trash2,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type {
   InboxSummary,
   MessageDetail,
@@ -23,7 +23,7 @@ import type {
   PaginatedMessages,
 } from "@/lib/services/inboxes";
 import { MessageDetailPane } from "@/components/inbox/message-detail";
-import { Button, buttonClass } from "@/components/ui/button";
+import { Button, buttonClass, inputClass, labelClass } from "@/components/ui/button";
 import { CharacterStage } from "@/components/ui/character-stage";
 import { apiFetch, errorMessage, formatRelative } from "@/components/ui/client-utils";
 import { copyText, CopyButton } from "@/components/ui/copy-button";
@@ -41,6 +41,7 @@ export function InboxWorkspace({
   mode,
   initialInboxes,
   initialInboxId,
+  mailDomain,
   maxInboxesPerAccount,
   maxActiveInboxesGlobal,
   maxMessagesPerInbox,
@@ -50,6 +51,8 @@ export function InboxWorkspace({
   mode: "member" | "owner";
   initialInboxes: InboxSummary[];
   initialInboxId?: string;
+  /** Shown beside the name field; only member mode can create inboxes. */
+  mailDomain?: string;
   maxInboxesPerAccount: number;
   maxActiveInboxesGlobal: number;
   maxMessagesPerInbox: number;
@@ -77,6 +80,10 @@ export function InboxWorkspace({
   const [loadingDetail, setLoadingDetail] = useState(false);
 
   const [creating, setCreating] = useState(false);
+  const creatingRef = useRef(false);
+  const [customName, setCustomName] = useState("");
+  const [createError, setCreateError] = useState<string | null>(null);
+  const customNameRef = useRef<HTMLInputElement>(null);
   const [deletingInbox, setDeletingInbox] = useState(false);
   const [confirmDeleteInbox, setConfirmDeleteInbox] = useState(false);
   const [deletingMessage, setDeletingMessage] = useState(false);
@@ -221,27 +228,47 @@ export function InboxWorkspace({
     }, 1_000);
   }, [fetchMessages, selectedInboxId, stopBurst]);
 
-  const handleCreateInbox = async () => {
-    if (mode !== "member") {
+  const handleCreateInbox = async (localPart?: string) => {
+    // The ref blocks a second submit that fires before `creating` re-renders.
+    if (mode !== "member" || creatingRef.current) {
       return;
     }
+    creatingRef.current = true;
     setCreating(true);
-    setWorkspaceError(null);
+    setCreateError(null);
     try {
       const res = await apiFetch<{ inbox: InboxSummary }>("/api/inboxes", {
         method: "POST",
+        ...(localPart ? { body: JSON.stringify({ localPart }) } : {}),
       });
+      setCustomName("");
       setInboxes((prev) => [res.inbox, ...prev]);
       setSelectedInboxId(res.inbox.id);
-      notify("Created a new alias inbox.", "success");
+      notify(`Created ${res.inbox.address}`, "success");
       router.replace(`${routeBase}/${res.inbox.id}`);
     } catch (err) {
       const msg = errorMessage(err, "Could not create inbox.");
-      setWorkspaceError(msg);
+      setCreateError(msg);
       notify(msg, "error");
+      if (localPart) {
+        customNameRef.current?.focus();
+      }
     } finally {
+      creatingRef.current = false;
       setCreating(false);
     }
+  };
+
+  const handleCustomSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const name = customName.trim();
+    if (!name) {
+      // Addresses can never be reused, so a blank Enter must not create one by accident.
+      setCreateError("Enter a name, or choose Random.");
+      customNameRef.current?.focus();
+      return;
+    }
+    void handleCreateInbox(name);
   };
 
   const handleDeleteInbox = async () => {
@@ -388,16 +415,69 @@ export function InboxWorkspace({
           </div>
 
           {mode === "member" ? (
-            <Button
-              variant="primary"
-              size="md"
-              onClick={handleCreateInbox}
-              disabled={creating || atAccountCap}
-              className="w-full"
-            >
-              <Plus aria-hidden="true" className="h-4 w-4" />
-              {creating ? "Creating…" : atAccountCap ? "Inbox cap reached" : "Create inbox"}
-            </Button>
+            <form onSubmit={handleCustomSubmit} noValidate className="flex flex-col gap-2">
+              <label htmlFor="custom-local-part" className={labelClass}>
+                New address
+              </label>
+              <div>
+                <input
+                  ref={customNameRef}
+                  id="custom-local-part"
+                  type="text"
+                  value={customName}
+                  onChange={(event) => {
+                    setCustomName(event.target.value);
+                    setCreateError(null);
+                  }}
+                  maxLength={64}
+                  placeholder="netflix, github, shopping…"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  readOnly={creating}
+                  disabled={atAccountCap}
+                  aria-invalid={createError ? true : undefined}
+                  aria-describedby="custom-local-part-domain custom-local-part-hint"
+                  className={`${inputClass} bg-surface-lowest font-mono`}
+                />
+                <p
+                  id="custom-local-part-domain"
+                  className="mt-1 font-mono text-[12px] break-all text-ink-muted"
+                >
+                  @{mailDomain}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  disabled={creating || atAccountCap}
+                  className="flex-1"
+                >
+                  <Plus aria-hidden="true" className="h-4 w-4" />
+                  {creating ? "Creating…" : "Create"}
+                </Button>
+                <Button
+                  variant="tonal"
+                  size="md"
+                  onClick={() => handleCreateInbox()}
+                  disabled={creating || atAccountCap}
+                  aria-label="Create a random address"
+                >
+                  Random
+                </Button>
+              </div>
+              <p
+                id="custom-local-part-hint"
+                className={`text-[12px] leading-[17px] ${createError ? "font-semibold text-error" : "text-ink-muted"}`}
+              >
+                {createError ??
+                  (atAccountCap
+                    ? `You have reached the ${maxInboxesPerAccount}-inbox limit. Delete one to create another.`
+                    : "2–64 letters, numbers, dots, hyphens, or underscores. Deleted names cannot be reused.")}
+              </p>
+            </form>
           ) : null}
 
           <div className="flex flex-col gap-1.5">
@@ -421,7 +501,7 @@ export function InboxWorkspace({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate font-mono text-[12px] font-medium">
-                        {inbox.localPart.slice(0, 12)}…
+                        {inbox.localPart}
                       </span>
                       <span
                         className={`rounded-[6px] px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
@@ -476,12 +556,17 @@ export function InboxWorkspace({
               <p className="max-w-[440px] text-[14px] leading-[22px] text-ink-muted">
                 {mode === "owner"
                   ? "Choose an inbox from the left rail. Every view, export, and deletion is recorded in the audit log."
-                  : "Generate a random 26-character Base32 address. It stays yours with no time expiry and keeps the newest 100 messages."}
+                  : "Choose a name under Your inboxes, or generate a random address here. It stays yours with no time expiry and keeps the newest 100 messages."}
               </p>
               {mode === "member" ? (
-                <Button variant="primary" size="lg" onClick={handleCreateInbox} disabled={creating}>
+                <Button
+                  variant="tonal"
+                  size="lg"
+                  onClick={() => handleCreateInbox()}
+                  disabled={creating}
+                >
                   <Plus aria-hidden="true" className="h-4 w-4" />
-                  {creating ? "Creating…" : "Create inbox"}
+                  {creating ? "Creating…" : "Create random address"}
                 </Button>
               ) : null}
             </div>

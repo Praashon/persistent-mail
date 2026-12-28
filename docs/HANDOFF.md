@@ -29,6 +29,16 @@ Last updated: 2026-12-28. Status: personal mode implemented, **not deployed**.
 - `pnpm db:migrate` and `pnpm dev:send-email` load `.env.local`; shell variables take precedence.
 - No schema change.
 
+## Custom address names
+
+- `POST /api/inboxes` accepts `{ "localPart": "netflix" }`. An empty body or blank name creates a
+  random 26-character address.
+- Names are trimmed and lowercased: 2–64 letters, digits, dots, hyphens, or underscores, no
+  punctuation at either end, no `..`. Rules live in `packages/shared/src/address.ts`.
+- `hi`, `postmaster`, `abuse`, and `mailer-daemon` are reserved (`RESERVED_LOCAL_PARTS`).
+- Active and deleted names both return `409 ADDRESS_ALREADY_TAKEN`; deleted names are never reused.
+- The repository's Email Worker and webhook already accept these names.
+
 ## Verified on 2026-12-28
 
 - Lint, format check, type-check, app tests, worker tests, and production build pass.
@@ -48,6 +58,10 @@ each need explicit owner approval.
 `Mail to Router` is the existing catch-all Email Worker on the production domain. Per `PLAN.md` §4 it
 may dispatch 26-character Base32 recipients to the signed webhook and must leave its other routing
 rules untouched.
+
+**Blocker for custom names in production:** that 26-character match misses names like `netflix`, so
+their mail would never reach this app. Decide how the router identifies them first, for example by
+sending every recipient no other rule matches to the webhook, which returns 404 for unknown names.
 
 ## Follow-ups
 

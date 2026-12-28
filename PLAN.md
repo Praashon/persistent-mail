@@ -26,7 +26,7 @@ These are the initial MVP defaults. Keep limits configurable where useful, but d
 | Audience | Owner only (1 account) |
 | Inbox count | Up to 15 active inboxes |
 | Session | 180 days, renewed about once a day while the app is in use (`SESSION_MAX_AGE_DAYS`, 1–365) |
-| Inbox address | 128 bits of CSPRNG entropy, encoded as a lowercase 26-character Base32 local part |
+| Inbox address | A name the owner chooses (2–64 characters), or a random 26-character Base32 local part with 128 bits of CSPRNG entropy |
 | Address lifetime | No time expiry; stays reserved after deletion and is never reassigned |
 | Message retention | Newest 100 messages per inbox; the 101st evicts the oldest |
 | Message body | At most 64 KiB combined text plus sanitized HTML after parsing |
@@ -72,9 +72,10 @@ The `.np` registry describes `.np` registrations as free, but registration cost 
 ### Provisioning
 
 1. The signed-in owner requests an inbox. Enforce the per-account and global caps in the database transaction.
-2. Generate a lowercase local part from 128 random bits. Insert it under a database uniqueness constraint. On collision, generate a new value and retry a bounded number of times.
-3. Associate the inbox with the account. Do not expose a bearer capability URL as the primary authorization method.
-4. On deletion, mark the inbox deleted and retain its address tombstone. Incoming mail for deleted or unknown addresses is dropped or rejected without creating storage.
+2. The owner may choose the local part: 2–64 lowercase letters, digits, dots, hyphens, or underscores, starting and ending with a letter or digit, with no consecutive dots. Input is trimmed and lowercased. `hi`, `postmaster`, `abuse`, and `mailer-daemon` are reserved. Insert once; a name that is active or was ever deleted fails with `409 ADDRESS_ALREADY_TAKEN`. Chosen names are guessable, so expect more unsolicited mail than on random addresses.
+3. Without a chosen name, generate a lowercase local part from 128 random bits. Insert it under a database uniqueness constraint. On collision, generate a new value and retry a bounded number of times.
+4. Associate the inbox with the account. Do not expose a bearer capability URL as the primary authorization method.
+5. On deletion, mark the inbox deleted and retain its address tombstone. Incoming mail for deleted or unknown addresses is dropped or rejected without creating storage.
 
 ### Inbound email
 
@@ -88,7 +89,7 @@ The `.np` registry describes `.np` registrations as free, but registration cost 
 
 Cloudflare Workers Free currently lists 100,000 requests/day and 10 ms CPU per invocation, so full MIME parsing in the Worker is not an acceptable dependency. Verify limits and runtime behavior during implementation. [Cloudflare Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Email Worker retry guidance](https://developers.cloudflare.com/email-service/api/route-emails/email-handler/)
 
-On the production domain, an existing catch-all Email Worker (`Mail to Router`) may dispatch recipients whose local part is a 26-character Base32 address to Persistent Mail's signed webhook, using the same contract and failure behavior as above. It must leave its other routing rules untouched. Changing that live Worker requires explicit owner approval.
+On the production domain, an existing catch-all Email Worker (`Mail to Router`) may dispatch recipients whose local part is a 26-character Base32 address to Persistent Mail's signed webhook, using the same contract and failure behavior as above. It must leave its other routing rules untouched. Changing that live Worker requires explicit owner approval. That 26-character match does not cover owner-chosen names such as `netflix`: mail to them arrives only if the Worker also dispatches those recipients. How it identifies them is an open decision that must be settled before custom names are used on the production domain.
 
 ### Read, refresh, export, and deletion
 
@@ -116,7 +117,7 @@ The invite tables stay in the schema so personal mode needs no migration; nothin
 - `audit_events`: UUID, actor, action, target type/ID, timestamp, bounded metadata. Exclude message bodies, access tokens, invite codes, and secrets; retain audit events for 90 days.
 - `service_state`: one locked singleton row used to enforce global account and inbox caps atomically.
 
-Normalize generated address local parts to lowercase before insert and lookup. Enforce uniqueness in Postgres rather than relying on random probability; retry collision at most five times, then return a safe temporary error. Lock the singleton service-state row and owner row when creating accounts/inboxes so global and per-account caps remain correct under concurrency. Lock the inbox row before inserting and trimming messages so concurrent deliveries cannot exceed the retention cap.
+Normalize address local parts to lowercase before insert and lookup. Enforce uniqueness in Postgres rather than relying on random probability; retry a random-address collision at most five times, then return a safe temporary error. Lock the singleton service-state row and owner row when creating accounts/inboxes so global and per-account caps remain correct under concurrency. Lock the inbox row before inserting and trimming messages so concurrent deliveries cannot exceed the retention cap.
 
 Use these initial fixed-window limits: at most 15 inbox creation attempts per account per hour (with the 15-active-inbox cap still enforced); at most 10 exports per account per minute; at most 60 owner-panel mutations per minute. Expire rate-limit buckets after 48 hours and clean them in the daily housekeeping job.
 
@@ -142,7 +143,7 @@ Use one protected daily Vercel schedule to remove invite requests older than 30 
 
 1. **Repository foundation:** inspect repository, scaffold only what is absent, configure TypeScript, lint/format, environment validation, CI, and local development instructions.
 2. **Database and identity:** migrations, Neon client, Google OAuth, owner allowlist, roles, and audit events.
-3. **Inbox lifecycle:** random address allocation, uniqueness/retry, account and global caps, listing, message paging, export, delete, and transactional 100-message FIFO retention.
+3. **Inbox lifecycle:** custom and random address allocation, uniqueness/retry, account and global caps, listing, message paging, export, delete, and transactional 100-message FIFO retention.
 4. **Mail ingress:** Worker, signed bounded webhook contract, nonce replay checks, MIME parse/sanitization, attachment metadata, storage limits, retry behavior, and test fixtures.
 5. **Inbox interface:** generation, refresh/burst mode, safe email rendering, OTP/link candidates, theme/accessibility, and owner panel.
 6. **Private deployment readiness:** preview configuration, protected daily housekeeping schedule, manual DNS checklist, secrets checklist, quota visibility, end-to-end mail verification, and owner handoff. Do not perform production DNS changes or deploy without explicit approval.
@@ -152,6 +153,7 @@ Use one protected daily Vercel schedule to remove invite requests older than 30 
 Required checks before calling implementation complete:
 
 - Concurrent creation never issues duplicate addresses; deleted addresses cannot be reissued; account and inbox caps are enforced under concurrency.
+- Custom names are validated and normalized; reserved, active, and previously deleted names are rejected; an omitted name produces a random address.
 - Only the configured owner can sign in; every other Google account is rejected, including any user row left over from invite mode. Owner access produces audit events.
 - `/api/invite-requests` and `/api/invites/redeem` return 404.
 - The session lasts `SESSION_MAX_AGE_DAYS` and renews while the app is in use. A temporary database failure during renewal does not sign the owner out.

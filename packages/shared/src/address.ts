@@ -1,6 +1,12 @@
-import { BASE32_ALPHABET, LOCAL_PART_ENTROPY_BYTES, LOCAL_PART_LENGTH } from "./constants";
+import {
+  BASE32_ALPHABET,
+  LOCAL_PART_ENTROPY_BYTES,
+  LOCAL_PART_LENGTH,
+  RESERVED_LOCAL_PARTS,
+} from "./constants";
 
 const GENERATED_LOCAL_PART_REGEX = new RegExp(`^[${BASE32_ALPHABET}]{${LOCAL_PART_LENGTH}}$`);
+const CUSTOM_LOCAL_PART_REGEX = /^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/;
 const SAFE_LOCAL_PART_REGEX = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/;
 const CONTROL_OR_WHITESPACE_REGEX = /[\u0000-\u0020\u007f]/;
 
@@ -20,6 +26,20 @@ export function isValidGeneratedLocalPart(localPart: string): boolean {
 
 export function isValidLocalPart(localPart: string): boolean {
   return isValidGeneratedLocalPart(localPart);
+}
+
+export function isReservedLocalPart(localPart: string): boolean {
+  return RESERVED_LOCAL_PARTS.includes(localPart.trim().toLowerCase());
+}
+
+/** Owner-chosen names. Expects an already trimmed, lowercased value. */
+export function isValidCustomLocalPart(localPart: string): boolean {
+  return (
+    localPart.length >= 2 &&
+    localPart.length <= 64 &&
+    !localPart.includes("..") &&
+    CUSTOM_LOCAL_PART_REGEX.test(localPart)
+  );
 }
 
 export function isSafeLocalPart(localPart: string): boolean {

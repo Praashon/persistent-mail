@@ -1,11 +1,37 @@
 import { requireActiveUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
 import { getEnv } from "@/lib/env";
-import { jsonErrorResponse } from "@/lib/http/errors";
+import { AppError, jsonErrorResponse } from "@/lib/http/errors";
 import { createInbox, listUserInboxes } from "@/lib/services/inboxes";
+import { z } from "zod";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const createInboxSchema = z.object({ localPart: z.string().trim().max(64).optional() }).strict();
+
+/** An empty body asks for a random address. */
+async function readCreateInboxBody(req: Request): Promise<z.infer<typeof createInboxSchema>> {
+  const text = await req.text();
+  if (text.trim().length === 0) {
+    return {};
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new AppError(400, "INVALID_JSON", "Request body must be valid JSON.");
+  }
+  const parsed = createInboxSchema.safeParse(body);
+  if (!parsed.success) {
+    throw new AppError(
+      400,
+      "VALIDATION_ERROR",
+      "Request body may only contain localPart, a string of at most 64 characters.",
+    );
+  }
+  return parsed.data;
+}
 
 export async function GET(): Promise<Response> {
   try {
@@ -31,12 +57,13 @@ export async function GET(): Promise<Response> {
   }
 }
 
-export async function POST(): Promise<Response> {
+export async function POST(req: Request): Promise<Response> {
   try {
     const user = await requireActiveUser();
+    const { localPart } = await readCreateInboxBody(req);
     const env = getEnv();
     const db = getDb();
-    const inbox = await createInbox(db, env, user.id);
+    const inbox = await createInbox(db, env, user.id, { localPart });
 
     return Response.json(
       { inbox },

@@ -37,6 +37,7 @@ export default async function InboxesPage() {
         <InboxWorkspace
           mode="member"
           initialInboxes={inboxes}
+          mailDomain={env.MAIL_DOMAIN}
           maxInboxesPerAccount={env.MAX_INBOXES_PER_ACCOUNT}
           maxActiveInboxesGlobal={env.MAX_ACTIVE_INBOXES_GLOBAL}
           maxMessagesPerInbox={env.MAX_MESSAGES_PER_INBOX}

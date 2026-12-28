@@ -194,6 +194,10 @@ async function seedMessage(
   return id;
 }
 
+function createInboxRequest(body?: string): Request {
+  return new Request("http://localhost/api/inboxes", { method: "POST", body });
+}
+
 describe("inbox lifecycle service and API routes", () => {
   let db: DbClient;
 
@@ -273,6 +277,85 @@ describe("inbox lifecycle service and API routes", () => {
     expect(attempts).toBe(5);
     const remaining = await listUserInboxes(db, TEST_ENV, alice.id);
     expect(remaining).toHaveLength(1);
+  });
+
+  it("creates normalized custom addresses and rejects invalid or reserved names", async () => {
+    const owner = await seedUser(db, { email: "owner@example.test", role: "owner" });
+    const created = await createInbox(db, TEST_ENV, owner.id, { localPart: "  Netflix " });
+    expect(created.localPart).toBe("netflix");
+    expect(created.address).toBe(`netflix@${TEST_ENV.MAIL_DOMAIN}`);
+    for (const localPart of ["github.alt", "my_site-2"]) {
+      expect((await createInbox(db, TEST_ENV, owner.id, { localPart })).localPart).toBe(localPart);
+    }
+
+    for (const localPart of ["a", "a".repeat(65), ".x1", "x1-", "a..b", "my site", "a+b"]) {
+      await expect(createInbox(db, TEST_ENV, owner.id, { localPart })).rejects.toMatchObject({
+        status: 400,
+        code: "INVALID_LOCAL_PART",
+      });
+    }
+    for (const localPart of ["hi", "HI", "postmaster", "abuse", "mailer-daemon"]) {
+      await expect(createInbox(db, TEST_ENV, owner.id, { localPart })).rejects.toMatchObject({
+        status: 400,
+        code: "RESERVED_LOCAL_PART",
+      });
+    }
+
+    // Rejected names do not use up the hourly creation limit.
+    const bucket = await db.query<{ count: number }>(
+      "SELECT count FROM rate_limits WHERE scope = 'inbox_create'",
+    );
+    expect(bucket.rows.map((row) => Number(row.count))).toEqual([3]);
+  });
+
+  it("rejects a custom name that is active or was previously deleted", async () => {
+    const owner = await seedUser(db, { email: "owner@example.test", role: "owner" });
+    const taken = { status: 409, code: "ADDRESS_ALREADY_TAKEN" };
+    const inbox = await createInbox(db, TEST_ENV, owner.id, { localPart: "netflix" });
+    await expect(
+      createInbox(db, TEST_ENV, owner.id, { localPart: "NETFLIX" }),
+    ).rejects.toMatchObject(taken);
+
+    await deleteInbox({
+      db,
+      env: TEST_ENV,
+      inboxId: inbox.id,
+      actorUserId: owner.id,
+      asOwner: false,
+    });
+    await expect(
+      createInbox(db, TEST_ENV, owner.id, { localPart: "netflix" }),
+    ).rejects.toMatchObject(taken);
+
+    // The failed insert must not leave the connection in an aborted transaction.
+    expect((await createInbox(db, TEST_ENV, owner.id, { localPart: "github" })).status).toBe(
+      "active",
+    );
+  });
+
+  it("POST /api/inboxes takes a custom name, falls back to random, and rejects bad bodies", async () => {
+    mockSessionState.user = await seedUser(db, { email: "owner@example.test", role: "owner" });
+
+    const custom = await memberInboxesPost(createInboxRequest('{"localPart":"Netflix"}'));
+    expect(custom.status).toBe(201);
+    expect(await custom.json()).toMatchObject({ inbox: { localPart: "netflix" } });
+
+    for (const body of [undefined, "{}", '{"localPart":"  "}']) {
+      const random = await memberInboxesPost(createInboxRequest(body));
+      expect(random.status).toBe(201);
+      const { inbox } = (await random.json()) as { inbox: { localPart: string } };
+      expect(isValidGeneratedLocalPart(inbox.localPart)).toBe(true);
+    }
+
+    const tooLong = JSON.stringify({ localPart: "a".repeat(65) });
+    for (const body of ["{", "null", "[]", '{"localPart":5}', '{"name":"x"}', tooLong]) {
+      expect((await memberInboxesPost(createInboxRequest(body))).status, body).toBe(400);
+    }
+    const reserved = await memberInboxesPost(createInboxRequest('{"localPart":"hi"}'));
+    expect(reserved.status).toBe(400);
+    expect(await reserved.json()).toMatchObject({ error: { code: "RESERVED_LOCAL_PART" } });
+    const duplicate = await memberInboxesPost(createInboxRequest('{"localPart":"netflix"}'));
+    expect(duplicate.status).toBe(409);
   });
 
   it("keeps deleted address tombstones forever and never reissues them", async () => {
@@ -478,11 +561,11 @@ describe("inbox lifecycle service and API routes", () => {
     // Disabled user returns 403.
     mockSessionState.user = disabled;
     expect((await memberInboxesGet()).status).toBe(403);
-    expect((await memberInboxesPost()).status).toBe(403);
+    expect((await memberInboxesPost(createInboxRequest())).status).toBe(403);
 
     // Alice creates an inbox via API route and receives a message.
     mockSessionState.user = alice;
-    const createRes = await memberInboxesPost();
+    const createRes = await memberInboxesPost(createInboxRequest());
     expect(createRes.status).toBe(201);
     const createPayload = (await createRes.json()) as { inbox: { id: string } };
     const aliceInboxId = createPayload.inbox.id;

@@ -43,6 +43,7 @@ export default async function InboxDetailPage({ params }: { params: Promise<{ id
           mode="member"
           initialInboxes={inboxes}
           initialInboxId={id}
+          mailDomain={env.MAIL_DOMAIN}
           maxInboxesPerAccount={env.MAX_INBOXES_PER_ACCOUNT}
           maxActiveInboxesGlobal={env.MAX_ACTIVE_INBOXES_GLOBAL}
           maxMessagesPerInbox={env.MAX_MESSAGES_PER_INBOX}
