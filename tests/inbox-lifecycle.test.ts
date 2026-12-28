@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { isValidGeneratedLocalPart } from "@persistent-mail/shared";
+import {
+  DEFAULT_MAX_ACTIVE_INBOXES_GLOBAL,
+  DEFAULT_MAX_INBOXES_PER_ACCOUNT,
+  isValidGeneratedLocalPart,
+} from "@persistent-mail/shared";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type DbClient, createPGliteDbClient, setDbForTests } from "@/lib/db/client";
 import { runMigrations } from "@/lib/db/migrate";
@@ -391,12 +395,31 @@ describe("inbox lifecycle service and API routes", () => {
     });
   });
 
-  it("enforces 5/hr inbox_create rate limit per account and 75% DB quota pause", async () => {
+  it("lets the owner create 15 inboxes within one hour under default caps and rejects the 16th", async () => {
+    const owner = await seedUser(db, { email: "owner@example.test", role: "owner" });
+    const env: InboxEnv = {
+      ...TEST_ENV,
+      MAX_INBOXES_PER_ACCOUNT: DEFAULT_MAX_INBOXES_PER_ACCOUNT,
+      MAX_ACTIVE_INBOXES_GLOBAL: DEFAULT_MAX_ACTIVE_INBOXES_GLOBAL,
+    };
+    const now = new Date("2026-12-19T10:00:00.000Z");
+    for (let i = 0; i < 15; i += 1) {
+      await createInbox(db, env, owner.id, { now });
+    }
+    expect(await listUserInboxes(db, env, owner.id)).toHaveLength(15);
+
+    // Next hour, so the cap is what rejects this one rather than the rate limit.
+    await expect(
+      createInbox(db, env, owner.id, { now: new Date("2026-12-19T11:00:00.000Z") }),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("enforces 15/hr inbox_create rate limit per account and 75% DB quota pause", async () => {
     const alice = await seedUser(db, { email: "alice@example.test" });
     const bob = await seedUser(db, { email: "bob@example.test" });
     const now = new Date("2026-12-19T14:00:00.000Z");
 
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < 15; i += 1) {
       const inbox = await createInbox(db, TEST_ENV, alice.id, { now });
       // Delete immediately so active cap (5) is never reached.
       await deleteInbox({

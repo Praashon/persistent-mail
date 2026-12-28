@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 /** Static allowlist so untrusted query parameters are never reflected into the page. */
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
   AccessDenied:
-    "Sign-in was denied. Confirm your Google account has a verified email address and is not disabled.",
+    "Sign-in was denied. Only the owner's verified Google account can sign in to this deployment.",
   AccountNotLinked: "This email address is already linked to a different identity record.",
   CallbackRouteError: "The authentication callback failed. Please try signing in again.",
   Configuration: "Sign-in is not configured properly on this deployment.",
@@ -60,9 +60,6 @@ export default async function SignInPage({
   if (session.user?.status === "active") {
     redirect("/inboxes");
   }
-  if (session.pendingInvite) {
-    redirect("/onboarding");
-  }
 
   const params = await searchParams;
   const errorMessage = mapAuthError(params.error);
@@ -98,14 +95,14 @@ export default async function SignInPage({
           >
             <div>
               <p className="text-[12px] font-semibold tracking-[0.6px] text-primary uppercase">
-                Invite-only access
+                Owner-only access
               </p>
               <h1 className="mt-1 font-display text-[32px] leading-[38px] tracking-[-0.6px] text-ink">
                 Sign in to Persistent Mail
               </h1>
               <p className="mt-2 text-[14px] leading-[22px] text-ink-muted">
-                Existing members and the owner go straight to their inboxes. New users with an
-                invite code complete onboarding after authenticating with Google.
+                This is a personal deployment. Only the owner&apos;s Google account can sign in, and
+                you stay signed in on this device while you keep using it.
               </p>
             </div>
 
@@ -173,12 +170,6 @@ export default async function SignInPage({
                       Dev Owner ({devConfig.ownerEmail})
                     </Button>
                   </form>
-                  <form action={signInWithDevCredentials}>
-                    <input type="hidden" name="email" value="member@example.com" />
-                    <Button type="submit" variant="tonal" size="sm">
-                      Dev Member / Pending Invite
-                    </Button>
-                  </form>
                 </div>
                 <form action={signInWithDevCredentials} className="flex flex-col gap-2 sm:flex-row">
                   <label htmlFor="dev-email" className={`${labelClass} sr-only`}>
@@ -199,17 +190,6 @@ export default async function SignInPage({
                 </form>
               </div>
             ) : null}
-
-            <p className="text-[13px] text-ink-muted">
-              Need an invite?{" "}
-              <Link
-                href="/#request-invite"
-                className="font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                Request access on the home page
-              </Link>
-              .
-            </p>
           </div>
         </div>
       </main>

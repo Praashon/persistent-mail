@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { signWebhookRequest } from "@persistent-mail/shared";
@@ -19,7 +20,7 @@ function usage(): string {
   return [
     "Usage: tsx scripts/send-synthetic-email.ts --to <address> [--fixture <path>] [--url <url>] [--from <address>] [--allow-remote]",
     "",
-    "Requires EMAIL_WEBHOOK_SECRET in environment.",
+    "Requires EMAIL_WEBHOOK_SECRET in the environment or .env.local.",
     "Refuses non-localhost webhook URLs unless --allow-remote is explicitly specified.",
   ].join("\n");
 }
@@ -105,6 +106,10 @@ function buildDefaultSyntheticEmail(from: string, to: string): Uint8Array {
 }
 
 async function main(): Promise<void> {
+  // Variables already set in the shell win over the file.
+  if (existsSync(".env.local")) {
+    process.loadEnvFile(".env.local");
+  }
   const args = parseArgs(process.argv.slice(2));
   const targetUrl = assertAllowedTargetUrl(args.url, args.allowRemote);
 

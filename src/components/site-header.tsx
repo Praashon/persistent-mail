@@ -2,6 +2,7 @@ import Link from "next/link";
 import { LogIn, LogOut, ShieldCheck } from "lucide-react";
 import type { SessionUser } from "@/lib/auth/session";
 import { signOutAction } from "@/components/auth/actions";
+import { SessionKeepalive } from "@/components/auth/session-keepalive";
 import { buttonClass } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 
@@ -40,6 +41,7 @@ export function SiteHeader({
   const isOwner = isActive && user?.role === "owner";
   return (
     <header className="sticky top-0 z-40 w-full bg-surface-lowest/95 shadow-soft backdrop-blur-md">
+      {isActive ? <SessionKeepalive /> : null}
       <div
         className={`mx-auto flex h-16 items-center justify-between gap-4 px-4 sm:px-8 ${wide ? "max-w-none" : "max-w-[1240px]"}`}
       >
@@ -92,8 +94,8 @@ export function SiteFooter() {
     <footer className="bg-surface-low">
       <div className="mx-auto flex max-w-[1240px] flex-col gap-3 px-4 py-8 text-[13px] text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <p>
-          Persistent Mail · private, invite-only, receive-only · best effort with no uptime or
-          delivery SLA.
+          Persistent Mail · private, personal, receive-only · best effort with no uptime or delivery
+          SLA.
         </p>
         <div className="flex gap-4">
           <Link

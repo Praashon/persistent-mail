@@ -123,13 +123,13 @@ describe.skipIf(!testDatabaseUrl)("concurrent inbox lifecycle (Postgres)", () =>
     };
 
     const results = await Promise.allSettled(
-      Array.from({ length: 8 }, () => createInbox(db, env, userId)),
+      Array.from({ length: 18 }, () => createInbox(db, env, userId)),
     );
 
     const fulfilled = results.filter((r) => r.status === "fulfilled");
     const rejected = results.filter((r) => r.status === "rejected");
 
-    expect(fulfilled).toHaveLength(5);
+    expect(fulfilled).toHaveLength(15);
     expect(rejected).toHaveLength(3);
     for (const failure of rejected) {
       expect(failure.reason).toBeInstanceOf(AppError);

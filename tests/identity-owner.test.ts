@@ -38,7 +38,6 @@ import {
   getOwnerOverview,
   listAuditEvents,
   listInviteCodes,
-  listUsers,
   updateUserStatus,
 } from "@/lib/services/owner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -196,13 +195,25 @@ describe("identity, invites, owner controls, and housekeeping", () => {
         email: "GUEST@example.com",
         emailVerified: true,
       });
-      expect(unknown).toEqual({
-        status: "needs_invite",
-        oauthSubject: "guest-sub",
-        email: "guest@example.com",
-      });
+      expect(unknown).toEqual({ status: "rejected", reason: "owner_only" });
       const guestCheck = await db.query("SELECT id FROM users WHERE email = 'guest@example.com'");
       expect(guestCheck.rows).toHaveLength(0);
+
+      // A member row left over from invite mode must not get back in.
+      await db.query(
+        `
+          INSERT INTO users (id, oauth_provider, oauth_subject, email, role, status)
+          VALUES ($1, 'google', 'old-member-sub', 'old-member@example.com', 'member', 'active')
+        `,
+        [randomUUID()],
+      );
+      const oldMember = await resolveOAuthIdentity(db, env, {
+        oauthProvider: "google",
+        oauthSubject: "old-member-sub",
+        email: "old-member@example.com",
+        emailVerified: true,
+      });
+      expect(oldMember).toEqual({ status: "rejected", reason: "owner_only" });
 
       // Fresh DB with MAX_ACCOUNTS = 1 already occupied
       const cappedDb = await setupTestDb();
@@ -621,22 +632,15 @@ describe("identity, invites, owner controls, and housekeeping", () => {
       });
       expect(revokeRes.status).toBe(200);
 
-      // Invite request POST (public route) -> owner resolve -> owner delete
-      vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ success: true }));
-      const submitReqRes = await inviteRequestsPost(
-        new Request("http://localhost/api/invite-requests", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-forwarded-for": "192.0.2.44" },
-          body: JSON.stringify({
-            contactMethod: "email",
-            contactValue: "friend@example.com",
-            note: "Private test note",
-            turnstileToken: "valid-token",
-          }),
-        }),
-      );
-      expect(submitReqRes.status).toBe(201);
-      const submittedJson = (await submitReqRes.json()) as { request: { id: string } };
+      // Stored invite request -> owner resolve -> owner delete
+      const submittedRequest = await submitInviteRequest(db, env, {
+        contactMethod: "email",
+        contactValue: "friend@example.com",
+        note: "Private test note",
+        turnstileToken: "valid-token",
+        clientIp: "192.0.2.44",
+        fetchImpl: vi.fn(async () => Response.json({ success: true })),
+      });
 
       const listReqsRes = await ownerRequestsGet();
       expect(listReqsRes.status).toBe(200);
@@ -646,12 +650,12 @@ describe("identity, invites, owner controls, and housekeeping", () => {
           method: "PATCH",
           body: JSON.stringify({ status: "approved" }),
         }),
-        { params: Promise.resolve({ id: submittedJson.request.id }) },
+        { params: Promise.resolve({ id: submittedRequest.id }) },
       );
       expect(resolveReqRes.status).toBe(200);
 
       const deleteReqRes = await ownerRequestDelete(new Request("http://localhost"), {
-        params: Promise.resolve({ id: submittedJson.request.id }),
+        params: Promise.resolve({ id: submittedRequest.id }),
       });
       expect(deleteReqRes.status).toBe(200);
 
@@ -734,32 +738,21 @@ describe("identity, invites, owner controls, and housekeeping", () => {
       );
       expect(badCursorRes.status).toBe(400);
 
-      // Invite redeem API route
-      const { rawCode: routeInvite } = await createInviteCode(db, env, ownerRes.user.id);
-      setSessionProviderForTests(async () => ({}));
-      const unauthRedeem = await invitesRedeemPost(
-        new Request("http://localhost/api/invites/redeem", {
-          method: "POST",
-          body: JSON.stringify({ inviteCode: routeInvite, disclosureAccepted: true }),
-        }),
-      );
-      expect(unauthRedeem.status).toBe(401);
-
-      setSessionProviderForTests(async () => ({
-        pendingInvite: { oauthSubject: "route-sub", email: "route@example.com", needsInvite: true },
-      }));
-      const okRedeem = await invitesRedeemPost(
-        new Request("http://localhost/api/invites/redeem", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-forwarded-for": "192.0.2.88" },
-          body: JSON.stringify({ inviteCode: routeInvite, disclosureAccepted: true }),
-        }),
-      );
-      expect(okRedeem.status).toBe(201);
-
-      const usersAfterRedeem = await listUsers(db);
-      expect(usersAfterRedeem.find((u) => u.email === "route@example.com")?.role).toBe("member");
       expect(() => new AppError(400, "TEST", "ok")).not.toThrow();
+    });
+  });
+
+  describe("personal mode disabled endpoints", () => {
+    it("returns 404 from /api/invite-requests and /api/invites/redeem", async () => {
+      // A leftover pending-invite session must not be able to redeem either.
+      setSessionProviderForTests(async () => ({
+        pendingInvite: { oauthSubject: "p-sub", email: "p@example.com", needsInvite: true },
+      }));
+      for (const post of [inviteRequestsPost, invitesRedeemPost]) {
+        const res = await post();
+        expect(res.status).toBe(404);
+        expect(await res.json()).toMatchObject({ error: { code: "ENDPOINT_DISABLED" } });
+      }
     });
   });
 

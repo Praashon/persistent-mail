@@ -18,7 +18,6 @@ import {
 } from "@persistent-mail/shared";
 import { getOptionalSession } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
-import { InviteRequestForm } from "@/components/landing/invite-request-form";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { buttonClass } from "@/components/ui/button";
 import { CharacterStage } from "@/components/ui/character-stage";
@@ -67,7 +66,7 @@ export default async function LandingPage() {
     },
     {
       label: "Account & inbox caps",
-      value: `${config.maxAccounts} accounts max · ${config.maxInboxesPerAccount} active inboxes per account`,
+      value: `${config.maxAccounts} ${config.maxAccounts === 1 ? "account" : "accounts"} max · ${config.maxInboxesPerAccount} active inboxes per account`,
       tone: "text-secondary",
     },
     {
@@ -108,7 +107,7 @@ export default async function LandingPage() {
             <div className="cairn-enter flex flex-col items-start gap-6 lg:col-span-7">
               <span className="inline-flex items-center gap-2 rounded-[6px] bg-surface-container px-3 py-1.5 font-mono text-[12px] font-medium tracking-[0.2px] text-primary">
                 <MailCheck aria-hidden="true" className="h-3.5 w-3.5" />
-                Private · Invite-only · Receive-only
+                Private · Personal · Receive-only
               </span>
 
               <h1 className="font-display text-[36px] leading-[42px] tracking-[-0.8px] text-ink sm:text-[52px] sm:leading-[58px] lg:text-[64px] lg:leading-[68px] lg:tracking-[-1.5px]">
@@ -116,37 +115,30 @@ export default async function LandingPage() {
               </h1>
 
               <p className="max-w-[580px] text-[16px] leading-[26px] text-ink-muted">
-                Persistent Mail is a small, private, receive-only email alias inbox for the owner
-                and invited users. Generate random 26-character Base32 addresses on{" "}
+                Persistent Mail is a small, private, receive-only email alias inbox for its owner.
+                Generate random 26-character Base32 addresses on{" "}
                 <span className="font-mono text-[14px] text-ink">{config.mailDomain}</span>, keep
                 them across devices with no time-based expiry, and read incoming mail in a
                 locked-down sandbox.
               </p>
 
               <div className="flex flex-wrap items-center gap-3">
-                <a href="#request-invite" className={buttonClass("primary", "lg")}>
-                  Request an invite
-                  <ArrowRight aria-hidden="true" className="h-4 w-4" />
-                </a>
                 <Link
                   href={sessionUser?.status === "active" ? "/inboxes" : "/sign-in"}
-                  className={buttonClass("tonal", "lg")}
+                  className={buttonClass("primary", "lg")}
                 >
                   {sessionUser?.status === "active" ? "Open your inboxes" : "Sign in with Google"}
+                  <ArrowRight aria-hidden="true" className="h-4 w-4" />
                 </Link>
               </div>
 
-              <Notice
-                tone="info"
-                title="Transparency before you request access"
-                className="w-full max-w-[580px]"
-              >
-                The service owner can inspect every account, inbox, and message. That access is
-                disclosed during onboarding and recorded in an audit log. Read the{" "}
+              <Notice tone="info" title="Personal deployment" className="w-full max-w-[580px]">
+                Only the owner&apos;s Google account can sign in. The owner can inspect every inbox
+                and message, and owner access is recorded in an audit log. Read the{" "}
                 <Link href="/privacy" className="font-semibold text-primary underline">
                   privacy notice
-                </Link>{" "}
-                before signing up.
+                </Link>
+                .
               </Notice>
             </div>
 
@@ -242,7 +234,7 @@ export default async function LandingPage() {
               >
                 <CharacterStage
                   name="key-keeper"
-                  alt="3D character holding an invite key and envelope"
+                  alt="3D character holding a key and envelope"
                   size={156}
                   tone="neutral"
                   floatDelay="2.0s"
@@ -255,12 +247,11 @@ export default async function LandingPage() {
                   <KeyRound aria-hidden="true" className="h-4 w-4 text-primary" />
                 </div>
                 <h3 className="text-[18px] leading-[26px] font-semibold tracking-[-0.2px] text-ink">
-                  Invite-only with Google sign-in
+                  Owner-only Google sign-in
                 </h3>
                 <p className="text-[14px] leading-[22px] text-ink-muted">
-                  Capped at {config.maxAccounts} accounts total. Google OAuth is only for signing
-                  into this app — it never issues a Gmail mailbox. Invite codes are single-use and
-                  expire after 7 days.
+                  Only the configured owner account can sign in. Google OAuth is only for signing
+                  into this app — it never issues a Gmail mailbox.
                 </p>
               </article>
             </div>
@@ -329,33 +320,6 @@ export default async function LandingPage() {
                   </span>
                 </div>
               ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Request an invite */}
-        <section id="request-invite" className="w-full bg-surface-low">
-          <div className="mx-auto grid max-w-[1240px] grid-cols-1 items-start gap-10 px-4 py-16 sm:px-8 lg:grid-cols-12">
-            <div className="flex flex-col gap-4 lg:col-span-5">
-              <p className="text-[12px] font-semibold tracking-[0.6px] text-secondary uppercase">
-                Invite request
-              </p>
-              <h2 className="font-display text-[28px] leading-[34px] tracking-[-0.4px] text-ink sm:text-[40px] sm:leading-[46px] sm:tracking-[-0.8px]">
-                Request an invite
-              </h2>
-              <p className="text-[15px] leading-[24px] text-ink-muted">
-                If you know the owner and want an account, leave one contact method and an optional
-                short note. The app never emails or texts invite codes automatically — if approved,
-                the owner shares a single-use code with you out-of-band.
-              </p>
-              <p className="text-[13px] leading-[19px] text-ink-muted">
-                Requests are capped at 3 per day per hashed client identifier and deleted
-                automatically 30 days after submission. Submitting a request does not guarantee
-                access.
-              </p>
-            </div>
-            <div className="lg:col-span-7">
-              <InviteRequestForm />
             </div>
           </div>
         </section>

@@ -80,7 +80,7 @@ before changing production DNS:
 ## 3. Preview vs. Production Separation
 
 Keep preview and production completely isolated: separate Neon branches, separate Vercel env vars,
-separate Worker environments/secrets, separate Turnstile widgets, and separate Google OAuth redirect
+separate Worker environments/secrets, and separate Google OAuth redirect
 configuration where applicable.
 
 ### Neon Postgres
@@ -92,7 +92,7 @@ configuration where applicable.
 
 ### Vercel Hobby Environment Variables
 
-Configure all 15 variables from [`PLAN.md`](../PLAN.md) §10 (plus optional quota overrides) in
+Configure the variables from [`PLAN.md`](../PLAN.md) §10 (plus optional quota overrides) in
 Vercel with distinct values for **Preview** and **Production**:
 
 - [ ] `DATABASE_URL` (Neon `preview` vs `production` branch URL)
@@ -102,17 +102,16 @@ Vercel with distinct values for **Preview** and **Production**:
 - [ ] `OWNER_EMAIL` (exact owner Google email; normalized to lowercase at runtime)
 - [ ] `MAIL_DOMAIN` (placeholder `mail.example.com` — replace with dedicated non-personal domain in production; separate test domain in preview)
 - [ ] `EMAIL_WEBHOOK_SECRET` (unique random HMAC secret matching the corresponding Worker env)
-- [ ] `TURNSTILE_SECRET_KEY` (real widget secret key; **not** the `1x00...` dummy test key)
-- [ ] `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (real widget site key; **not** the `1x00...` dummy test key)
-- [ ] `MAX_ACCOUNTS` (default `10`)
-- [ ] `MAX_INBOXES_PER_ACCOUNT` (default `5`)
+- [ ] `SESSION_MAX_AGE_DAYS` (default `180`, allowed `1`–`365`)
+- [ ] `MAX_ACCOUNTS` (default `1`)
+- [ ] `MAX_INBOXES_PER_ACCOUNT` (default `15`)
 - [ ] `MAX_MESSAGES_PER_INBOX` (default `100`)
 - [ ] `MAX_RAW_EMAIL_BYTES` (default `2097152` — lower if Worker CPU exceeds 10 ms)
 - [ ] `MAX_STORED_BODY_BYTES` (default `65536`)
 - [ ] `CRON_SECRET` (random secret with **at least 16 alphanumeric characters**, e.g.,
       `openssl rand -hex 24`)
 - [ ] Optional overrides (confirm defaults or set explicitly):
-  - `MAX_ACTIVE_INBOXES_GLOBAL` (default `50`)
+  - `MAX_ACTIVE_INBOXES_GLOBAL` (default `15`)
   - `DB_QUOTA_BYTES` (default `1000000000`)
   - `QUOTA_PROVISIONING_STOP_PCT` (default `75`)
   - `QUOTA_WRITE_PAUSE_PCT` (default `90`)
@@ -142,13 +141,6 @@ them per environment with Wrangler (only after owner approval):
 - [ ] **Mandatory MFA:** Confirm multi-factor authentication (2-Step Verification / passkey /
       hardware key) is enabled and enforced on the owner's Google account (`PLAN.md` §3).
 - [ ] Confirm Google sign-in is only used for app authentication (does not issue Gmail mailboxes).
-
-### Cloudflare Turnstile
-
-- [ ] Create real Turnstile widget(s) in Cloudflare scoped to the preview and production hostnames
-      (do not ship Cloudflare's always-pass dummy keys `1x00000000000000000000AA` /
-      `1x0000000000000000000000000000000AA`).
-- [ ] Confirm invite-request rate limiting still applies independently when Turnstile passes.
 
 ### `CRON_SECRET` & Vercel Hobby Daily Cron Verification
 
@@ -237,7 +229,7 @@ with no uptime/delivery SLA and no hidden paid overages.
 - [ ] **Revert DNS if needed:** Restore previous `MX` / `TXT` / nameserver records from the offline
       snapshot taken in Section 1.
 - [ ] **Rotate compromised secrets:** Rotate `EMAIL_WEBHOOK_SECRET` (both Worker and Vercel),
-      `AUTH_SECRET`, `CRON_SECRET`, `AUTH_GOOGLE_SECRET`, and `TURNSTILE_SECRET_KEY` as needed.
+      `AUTH_SECRET` (signs out every device), `CRON_SECRET`, and `AUTH_GOOGLE_SECRET` as needed.
 - [ ] **Pause writes without data loss:** Lower `QUOTA_WRITE_PAUSE_PCT` or disable the webhook if
       needed during investigation; preserve `audit_events` and never dump message bodies or secrets
       into logs or tickets.
@@ -247,7 +239,7 @@ with no uptime/delivery SLA and no hidden paid overages.
 - [ ] Any existing apex website and email records verified intact from snapshot
 - [ ] Subdomain catch-all caveat resolved (Option 1 verified, Option 2 dedicated apex chosen, or
       Option 3 separately approved and designed)
-- [ ] Preview and production isolated (Neon branches, Vercel envs, Worker secrets, Turnstile keys)
+- [ ] Preview and production isolated (Neon branches, Vercel envs, Worker secrets)
 - [ ] `DEV_AUTH_BYPASS` confirmed absent/`false` in both Vercel Preview and Production
 - [ ] Owner Google account protected with mandatory MFA
 - [ ] `CRON_SECRET` generated (>= 16 alphanumeric chars) and daily cron verified live before

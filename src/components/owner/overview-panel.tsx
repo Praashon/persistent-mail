@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { ArrowRight, HardDrive, Inbox, KeyRound, Mail, UserCheck, Users } from "lucide-react";
+import { ArrowRight, HardDrive, Inbox, Mail, Users } from "lucide-react";
 import { CharacterStage } from "@/components/ui/character-stage";
-import { buttonClass } from "@/components/ui/button";
 import { formatBytes } from "@/components/ui/client-utils";
 import { Badge, Notice } from "@/components/ui/notice";
 import type { OwnerOverview } from "@/lib/services/owner";
@@ -53,20 +52,6 @@ export function OverviewPanel({ overview }: { overview: OwnerOverview }) {
       detail: `FIFO cap ${limits.maxMessagesPerInbox}/inbox`,
       href: "/owner/inboxes",
       icon: Mail,
-    },
-    {
-      label: "Pending requests",
-      value: `${counts.pendingRequests}`,
-      detail: "Auto-deleted after 30 days",
-      href: "/owner/requests",
-      icon: UserCheck,
-    },
-    {
-      label: "Active invites",
-      value: `${counts.activeInvites}`,
-      detail: "Unused & unexpired codes",
-      href: "/owner/invites",
-      icon: KeyRound,
     },
   ] as const;
 
@@ -223,7 +208,7 @@ export function OverviewPanel({ overview }: { overview: OwnerOverview }) {
         <h2 id="counts-heading" className="sr-only">
           Service counts
         </h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {statCards.map((card, index) => {
             const Icon = card.icon;
             return (
@@ -264,28 +249,16 @@ export function OverviewPanel({ overview }: { overview: OwnerOverview }) {
         className="cairn-enter rounded-[14px] bg-surface-lowest p-6 shadow-soft"
         style={{ animationDelay: "310ms" }}
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2
-              id="limits-heading"
-              className="font-display text-[22px] leading-7 tracking-[-0.3px] text-ink"
-            >
-              Configured operating limits
-            </h2>
-            <p className="mt-1 text-[14px] leading-[22px] text-ink-muted">
-              Free-tier quotas are mutable. Export and delete unneeded data to recover storage
-              before thresholds pause service.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link href="/owner/invites" className={buttonClass("primary", "sm")}>
-              Manage invites
-            </Link>
-            <Link href="/owner/requests" className={buttonClass("tonal", "sm")}>
-              Review requests
-            </Link>
-          </div>
-        </div>
+        <h2
+          id="limits-heading"
+          className="font-display text-[22px] leading-7 tracking-[-0.3px] text-ink"
+        >
+          Configured operating limits
+        </h2>
+        <p className="mt-1 text-[14px] leading-[22px] text-ink-muted">
+          Free-tier quotas are mutable. Export and delete unneeded data to recover storage before
+          thresholds pause service.
+        </p>
 
         <dl className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {limitItems.map((item) => (

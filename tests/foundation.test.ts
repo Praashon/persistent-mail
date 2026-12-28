@@ -291,6 +291,33 @@ describe("src/lib/env", () => {
     expect(parsed.DEV_AUTH_BYPASS).toBe(false);
   });
 
+  it("defaults to personal mode: 1 account, 15 inboxes, and optional Turnstile keys", () => {
+    const parsed = parseEnv(
+      makeValidRawEnv({
+        TURNSTILE_SECRET_KEY: undefined,
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: undefined,
+      }),
+    );
+    expect(parsed.TURNSTILE_SECRET_KEY).toBe("");
+    expect(parsed.NEXT_PUBLIC_TURNSTILE_SITE_KEY).toBe("");
+    expect(parsed.MAX_ACCOUNTS).toBe(1);
+    expect(parsed.MAX_INBOXES_PER_ACCOUNT).toBe(15);
+    expect(parsed.MAX_ACTIVE_INBOXES_GLOBAL).toBe(15);
+  });
+
+  it("defaults SESSION_MAX_AGE_DAYS to 180 and accepts only whole days from 1 to 365", () => {
+    const parseDays = (value?: string) =>
+      parseEnv(makeValidRawEnv({ SESSION_MAX_AGE_DAYS: value })).SESSION_MAX_AGE_DAYS;
+
+    expect(parseDays()).toBe(180);
+    expect(parseDays("")).toBe(180);
+    expect(parseDays("1")).toBe(1);
+    expect(parseDays("365")).toBe(365);
+    for (const invalid of ["0", "-1", "366", "1.5", "forever"]) {
+      expect(() => parseDays(invalid)).toThrow(/SESSION_MAX_AGE_DAYS/);
+    }
+  });
+
   it("throws when DEV_AUTH_BYPASS=true in NODE_ENV=production or VERCEL_ENV=production", () => {
     expect(() =>
       parseEnv(makeValidRawEnv({ NODE_ENV: "production", DEV_AUTH_BYPASS: "true" })),

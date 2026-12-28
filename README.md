@@ -1,8 +1,8 @@
 # Persistent Mail
 
-Persistent Mail is a private, invite-only, receive-only email alias inbox for the owner and a small
-group of invited users. Users sign in with Google, generate random globally unique addresses on the
-configured mail domain, and read incoming messages across devices.
+Persistent Mail is a private, personal, receive-only email alias inbox for a single owner. The owner
+signs in with Google, generates random globally unique addresses on the configured mail domain, and
+reads incoming messages across devices.
 
 Repository: <https://github.com/praashon/temp-mail-unlimited>
 
@@ -16,9 +16,11 @@ Repository: <https://github.com/praashon/temp-mail-unlimited>
 Persistent Mail is a best-effort personal project with strict limits — not an unlimited public
 email service.
 
-- **Invite-only & capped:** Owner plus up to 9 invited accounts (10 total), up to 5 active inboxes
-  per account (50 active inboxes globally).
-- **Receive-only:** No outbound sending, replying, forwarding, or invitation-email delivery.
+- **Owner-only & capped:** 1 account (`OWNER_EMAIL`) with up to 15 active inboxes. Every other Google
+  account is rejected, and there is no invite flow.
+- **Long sessions:** Sign-in lasts 180 days (`SESSION_MAX_AGE_DAYS`, 1–365) and renews about once a
+  day while the app is in use. Rotating `AUTH_SECRET` signs out every device.
+- **Receive-only:** No outbound sending, replying, or forwarding.
 - **No attachments stored:** Attachment contents are discarded; only filename, media type, and size
   metadata are retained.
 - **No time-based expiry:** Active addresses do not expire by time and deleted addresses stay
@@ -26,10 +28,9 @@ email service.
 - **100-message FIFO retention:** Each inbox keeps the newest 100 messages (warning at 90); the
   101st evicts the oldest. Stored bodies are capped at 64 KiB combined text + sanitized HTML, and
   raw inbound messages over 2 MiB are rejected without truncation.
-- **Owner inspection & audit logging:** The owner can inspect every user's inbox. This access is
-  disclosed to users before account/inbox creation, and owner reads, exports, deletions, account
-  changes, and invite actions are recorded in the audit log (without logging message bodies or
-  secrets).
+- **Owner inspection & audit logging:** The owner can inspect every inbox. This is disclosed on the
+  sign-in page and in the privacy notice, and owner reads, exports, deletions, and account changes
+  are recorded in the audit log (without logging message bodies or secrets).
 - **No evasion or acceptance promises:** Persistent Mail does not provision Gmail accounts, rotate
   domains, change fingerprints, or bypass website email restrictions. It never promises acceptance
   by X/Twitter or any third party.
@@ -45,8 +46,7 @@ email service.
 | Web app & API | Next.js App Router, React, TypeScript, Tailwind CSS (deployed on Vercel Hobby for non-commercial personal use) |
 | Mail ingress | Cloudflare DNS, Email Routing, and a minimal HMAC-signing Email Worker (`workers/email-ingress`) |
 | Database | Neon Postgres in preview/production; embedded PGlite (`pglite://memory` or `pglite://./.data/pglite`) for local dev/tests |
-| Authentication | Google OAuth via Auth.js (`next-auth`) with server-enforced owner allowlist and invite redemption |
-| Bot friction | Cloudflare Turnstile + hashed fixed-window rate limits on the public invite-request form |
+| Authentication | Google OAuth via Auth.js (`next-auth`) with server-enforced owner allowlist |
 | Scheduled housekeeping | Protected daily Vercel cron (`vercel.json` -> `/api/cron/housekeeping`) |
 | Shared contract | Workspace package `@persistent-mail/shared` (`packages/shared`) |
 
@@ -69,10 +69,9 @@ Prerequisites: **Node.js 22+** and **pnpm 12.x** (CI pins `12.25.1`).
    Never commit `.env.local` or real secrets. Key local defaults:
    - `DATABASE_URL=pglite://memory` (ephemeral in-memory PGlite) or `pglite://./.data/pglite`
      (persisted locally).
-   - **Cloudflare Turnstile local test keys:** `.env.example` uses Cloudflare's official
-     always-pass dummy keys for local development only:
-     - `NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA`
-     - `TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA`
+   - **Turnstile keys are optional.** Personal mode has no public form, so leave them blank.
+   - **Updating an older `.env.local`:** set `MAX_ACCOUNTS=1`, `MAX_INBOXES_PER_ACCOUNT=15`, and
+     `MAX_ACTIVE_INBOXES_GLOBAL=15`. Values in the file override the new defaults.
    - **Optional local-only `DEV_AUTH_BYPASS=true`:** To develop locally without Google OAuth
      credentials, you may set `DEV_AUTH_BYPASS=true` in `.env.local`. Never enable it in preview or
      production — environment validation throws if `DEV_AUTH_BYPASS=true` when
@@ -136,6 +135,7 @@ TEST_DATABASE_URL="postgres://user:pass@localhost:5432/persistent_mail_test" pnp
 ├── .github/workflows/ci.yml           # CI pipeline (lint, format, typecheck, tests, dry-run, build)
 ├── db/migrations/                     # Checked-in SQL migrations
 ├── docs/
+│   ├── HANDOFF.md                     # Current state and next step
 │   └── DNS_AND_DEPLOYMENT_CHECKLIST.md # Manual pre-flight DNS, secrets, cron & rollout checklist
 ├── packages/shared/                   # Shared constants, address helpers, webhook HMAC signing
 ├── scripts/                           # CLI utilities (db:migrate, dev:send-email)
@@ -161,6 +161,7 @@ domain and review the Cloudflare subdomain catch-all caveat in the checklist.
 
 - [`AGENTS.md`](AGENTS.md): mandatory instructions for coding agents.
 - [`PLAN.md`](PLAN.md): canonical architecture, limits, data contract, phases, and acceptance criteria.
+- [`docs/HANDOFF.md`](docs/HANDOFF.md): current state, latest verification results, and next step.
 - [`docs/DNS_AND_DEPLOYMENT_CHECKLIST.md`](docs/DNS_AND_DEPLOYMENT_CHECKLIST.md): manual DNS,
   subdomain catch-all, preview/production separation, secrets, cron, Worker CPU, and rollback
   checklist.

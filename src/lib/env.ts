@@ -8,6 +8,7 @@ import {
   DEFAULT_MAX_STORED_BODY_BYTES,
   DEFAULT_QUOTA_PROVISIONING_STOP_PCT,
   DEFAULT_QUOTA_WRITE_PAUSE_PCT,
+  DEFAULT_SESSION_MAX_AGE_DAYS,
 } from "@persistent-mail/shared";
 import { z } from "zod";
 
@@ -20,10 +21,10 @@ const domainSchema = z
   })
   .transform((value) => value.toLowerCase());
 
-const positiveIntWithDefault = (fallback: number) =>
+const positiveIntWithDefault = (fallback: number, max = Number.MAX_SAFE_INTEGER) =>
   z.preprocess(
     (value) => (value === undefined || value === "" ? fallback : value),
-    z.coerce.number().int().positive(),
+    z.coerce.number().int().positive().max(max),
   );
 
 const pctWithDefault = (fallback: number) =>
@@ -47,8 +48,9 @@ const envSchema = z
       .transform((value) => value.toLowerCase()),
     MAIL_DOMAIN: domainSchema,
     EMAIL_WEBHOOK_SECRET: z.string().min(1, "is required"),
-    TURNSTILE_SECRET_KEY: z.string().min(1, "is required"),
-    NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().min(1, "is required"),
+    TURNSTILE_SECRET_KEY: z.string().default(""),
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().default(""),
+    SESSION_MAX_AGE_DAYS: positiveIntWithDefault(DEFAULT_SESSION_MAX_AGE_DAYS, 365),
     MAX_ACCOUNTS: positiveIntWithDefault(DEFAULT_MAX_ACCOUNTS),
     MAX_INBOXES_PER_ACCOUNT: positiveIntWithDefault(DEFAULT_MAX_INBOXES_PER_ACCOUNT),
     MAX_ACTIVE_INBOXES_GLOBAL: positiveIntWithDefault(DEFAULT_MAX_ACTIVE_INBOXES_GLOBAL),

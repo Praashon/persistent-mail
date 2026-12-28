@@ -28,8 +28,7 @@ export const metadata: Metadata = {
     default: "Persistent Mail",
     template: "%s · Persistent Mail",
   },
-  description:
-    "A private, invite-only, receive-only email alias inbox for a small group of invited users.",
+  description: "A private, personal, receive-only email alias inbox.",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

@@ -2,13 +2,15 @@
 
 ## 1. Purpose and product promise
 
-Persistent Mail is a receive-only email alias and inbox service for the owner and a small group of invited users. A user can keep an address for a long time and read incoming messages across devices by signing back into their account.
+Persistent Mail is a receive-only email alias and inbox service for one person: its owner. The owner can keep an address for a long time and read incoming messages across devices by signing back into their account.
 
-The service is private and invite-only at launch. It is not an unlimited public service, is not guaranteed to remain free, and has no uptime or delivery SLA. The owner can inspect all messages; users must be told this before creating an account or inbox.
+**Owner decision, 2026-12-28 — personal mode.** The original plan allowed the owner plus up to 9 invited accounts. The owner replaced that with a single-user deployment: 1 account, 15 active inboxes, a 180-day session that renews while in use, no invite flow, and no Turnstile. The invite tables, services, and owner-side routes remain in the repository but nothing public reaches them. Restoring multi-user access needs a new owner decision.
+
+The service is private and owner-only. It is not an unlimited public service, is not guaranteed to remain free, and has no uptime or delivery SLA. The owner can inspect all messages, and the sign-in page and privacy notice say so.
 
 ### Explicit boundaries
 
-- No outbound sending, replying, forwarding, or invitation-email delivery from the app.
+- No outbound sending, replying, or forwarding from the app.
 - No attachments stored or served. Store attachment filename, media type, and size metadata only.
 - No time-based expiration of active addresses or retained messages.
 - No promise that a third-party website accepts an address. Do not evade website blocks, provision Gmail accounts, rotate domains to evade blocklists, or disguise the service's identity.
@@ -21,35 +23,35 @@ These are the initial MVP defaults. Keep limits configurable where useful, but d
 
 | Area | MVP decision |
 | --- | --- |
-| Audience | Owner plus up to 9 invited accounts (10 accounts total) |
-| Inbox count | Up to 5 active inboxes per account; 50 active inboxes total |
+| Audience | Owner only (1 account) |
+| Inbox count | Up to 15 active inboxes |
+| Session | 180 days, renewed about once a day while the app is in use (`SESSION_MAX_AGE_DAYS`, 1–365) |
 | Inbox address | 128 bits of CSPRNG entropy, encoded as a lowercase 26-character Base32 local part |
 | Address lifetime | No time expiry; stays reserved after deletion and is never reassigned |
 | Message retention | Newest 100 messages per inbox; the 101st evicts the oldest |
 | Message body | At most 64 KiB combined text plus sanitized HTML after parsing |
 | Raw inbound message | Reject over 2 MiB; do not truncate MIME data |
 | Attachments | Never persist or expose attachment contents; retain metadata only |
-| Invite code | Single use, cryptographically random, stored hashed, expires after 7 days |
-| Invite request | Require one contact method (email or phone), optional short note; delete 30 days after submission |
+| Invites | Disabled; the public request and redeem endpoints return 404 |
 | Local deployment | Best effort on free tiers; pause new creation before database storage is exhausted |
 
-The 10-account / 50-inbox maximum bounds worst-case retained body content to about 313 MiB before database indexes and row overhead. Track actual Neon storage; caps do not guarantee that a provider's total quota will never be reached.
+The 15-inbox maximum bounds worst-case retained body content to about 94 MiB before database indexes and row overhead. Track actual Neon storage; caps do not guarantee that a provider's total quota will never be reached.
 
 ## 3. User and administrator flows
 
-### Account sign-in and invitation
+### Account sign-in
 
 Use Google OAuth for app identity, through the currently supported Auth.js integration for Next.js. Google sign-in is only an authentication method; it does not issue the app's generated email address or make that address a Gmail mailbox. Require the owner to secure the Google account with MFA.
 
-The owner identity is configured as an allowlisted email in server-side configuration. All other users need a valid, unused invite code during account creation. Generate invite codes in the owner control panel; store only a hash; mark the code redeemed in the same transaction that creates the user; enforce the account cap. The app does not email or text the invite code. The owner copies it and shares it out of band.
+The owner identity is configured as an allowlisted email in server-side configuration (`OWNER_EMAIL`). The first sign-in with that verified email creates the owner account; every other account is rejected and nothing is stored for it. There is no invite flow: the landing page has no request form, `/onboarding` redirects, and the public invite endpoints return 404.
 
-The public landing page has a “Request an invite” form. Require Turnstile and rate-limit requests. Save the contact method, optional note, status, and timestamps for owner review. Explain the purpose and 30-day retention period on the form. Delete each request 30 days after submission, whether it was resolved or not. The owner can approve or decline a request, create an invite, and delete the request earlier. Do not imply that submission guarantees access.
+Sessions last 180 days by default. Signed-in pages call the Auth.js session endpoint about once a day, which re-issues the cookie for another full period, so a device signs out only after 180 days without use or an explicit sign-out. Sessions are signed tokens with no server-side revocation list: rotating `AUTH_SECRET` signs out every device.
 
-### Owner access and user privacy
+### Owner access and privacy
 
-The owner can manage accounts, invites, requests, inboxes, and read any message. This is an explicit product choice, not private storage from the service operator. Disclose it in the invite flow and privacy notice. Log owner reads, exports, deletions, account changes, and invite actions, with actor, target, action, and timestamp. Do not log message bodies or secret values.
+The owner can manage the account and inboxes and read any message. Disclose this on the sign-in page and in the privacy notice. Log owner reads, exports, deletions, and account changes, with actor, target, action, and timestamp. Do not log message bodies or secret values.
 
-The owner control panel may only be linked in the owner's signed-in UI, but every route and API operation must enforce the owner role on the server. A hidden or unusual URL is not an authorization control. Members may access only their own inboxes unless an explicitly authorized owner action is used.
+The owner control panel may only be linked in the owner's signed-in UI, but every route and API operation must enforce the owner role on the server. A hidden or unusual URL is not an authorization control.
 
 ## 4. Architecture and data flow
 
@@ -58,7 +60,7 @@ The owner control panel may only be linked in the owner's signed-in UI, but ever
 - Next.js App Router, TypeScript, and server-rendered UI on Vercel Hobby for this non-commercial, private deployment.
 - Cloudflare DNS and Email Routing on a dedicated mail subdomain; Cloudflare Email Worker for SMTP ingress.
 - Neon Postgres as the only persistent application store.
-- Auth.js Google OAuth for sign-in; Cloudflare Turnstile for invite-request bot friction.
+- Auth.js Google OAuth for sign-in; Turnstile is not required in personal mode.
 - Use the current compatible versions and verify their official documentation when implementation begins. Do not treat any free-tier allowance as permanent.
 
 ### Mail domain and DNS
@@ -69,7 +71,7 @@ The `.np` registry describes `.np` registrations as free, but registration cost 
 
 ### Provisioning
 
-1. A signed-in member requests an inbox. Enforce the per-account and global caps in the database transaction.
+1. The signed-in owner requests an inbox. Enforce the per-account and global caps in the database transaction.
 2. Generate a lowercase local part from 128 random bits. Insert it under a database uniqueness constraint. On collision, generate a new value and retry a bounded number of times.
 3. Associate the inbox with the account. Do not expose a bearer capability URL as the primary authorization method.
 4. On deletion, mark the inbox deleted and retain its address tombstone. Incoming mail for deleted or unknown addresses is dropped or rejected without creating storage.
@@ -86,6 +88,8 @@ The `.np` registry describes `.np` registrations as free, but registration cost 
 
 Cloudflare Workers Free currently lists 100,000 requests/day and 10 ms CPU per invocation, so full MIME parsing in the Worker is not an acceptable dependency. Verify limits and runtime behavior during implementation. [Cloudflare Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Email Worker retry guidance](https://developers.cloudflare.com/email-service/api/route-emails/email-handler/)
 
+On the production domain, an existing catch-all Email Worker (`Mail to Router`) may dispatch recipients whose local part is a 26-character Base32 address to Persistent Mail's signed webhook, using the same contract and failure behavior as above. It must leave its other routing rules untouched. Changing that live Worker requires explicit owner approval.
+
 ### Read, refresh, export, and deletion
 
 - Inbox and message endpoints require a valid session and account ownership checks. Owner reads use a distinct audited path.
@@ -100,6 +104,8 @@ Use migrations checked into the repository. Keep application access server-side;
 
 ### Tables
 
+The invite tables stay in the schema so personal mode needs no migration; nothing public writes to them.
+
 - `users`: UUID primary key, OAuth provider subject (unique), normalized email (unique for this single-provider MVP), role (`owner` or `member`), status, created/updated timestamps.
 - `invite_codes`: UUID, unique code hash, created-by owner ID, created/expiry/redeemed timestamps, redeemed user ID. Never store the raw invite code.
 - `invite_requests`: UUID, contact method/value, optional bounded note, status, created/resolved timestamps. Delete every request 30 days after submission, whether resolved or pending.
@@ -112,7 +118,7 @@ Use migrations checked into the repository. Keep application access server-side;
 
 Normalize generated address local parts to lowercase before insert and lookup. Enforce uniqueness in Postgres rather than relying on random probability; retry collision at most five times, then return a safe temporary error. Lock the singleton service-state row and owner row when creating accounts/inboxes so global and per-account caps remain correct under concurrency. Lock the inbox row before inserting and trimming messages so concurrent deliveries cannot exceed the retention cap.
 
-Use these initial fixed-window limits: at most 3 invite requests per hashed client IP per 24 hours; at most 5 failed invite redemptions per hashed client IP per hour; at most 5 inbox creation attempts per account per hour (with the 5-active-inbox cap still enforced); at most 10 exports per account per minute; at most 60 owner-panel mutations per minute. Require a successful Turnstile result for every invite request. Expire rate-limit buckets after 48 hours and clean them in the daily housekeeping job.
+Use these initial fixed-window limits: at most 15 inbox creation attempts per account per hour (with the 15-active-inbox cap still enforced); at most 10 exports per account per minute; at most 60 owner-panel mutations per minute. Expire rate-limit buckets after 48 hours and clean them in the daily housekeeping job.
 
 ## 6. Storage and provider limits
 
@@ -126,7 +132,7 @@ Use one protected daily Vercel schedule to remove invite requests older than 30 
 
 - Enforce OAuth session and role authorization in every server route; verify account ownership for every inbox and message query.
 - Apply CSRF protections through the authentication framework, secure HttpOnly session cookies, same-site policy appropriate to OAuth callback flows, and no token-bearing URLs for inbox access.
-- Validate request schemas and bounds. Rate-limit sign-in-sensitive operations, invite requests, invite redemption, inbox creation, exports, and owner actions. Turnstile is bot friction, not the only rate limiter.
+- Validate request schemas and bounds. Rate-limit sign-in-sensitive operations, inbox creation, exports, and owner actions.
 - Keep secrets in provider environment settings; separate preview and production secrets; never print secrets to logs.
 - Treat sender, subject, headers, body, links, and filenames as untrusted. Use a safe HTML allowlist and sandboxed iframe without script or same-origin permissions. Set restrictive CSP and `Referrer-Policy: no-referrer`.
 - Do not load remote images or styles. Do not auto-open verification links. Make OTP and link extraction user-controlled copy actions and label them heuristic.
@@ -135,10 +141,10 @@ Use one protected daily Vercel schedule to remove invite requests older than 30 
 ## 8. Implementation phases
 
 1. **Repository foundation:** inspect repository, scaffold only what is absent, configure TypeScript, lint/format, environment validation, CI, and local development instructions.
-2. **Database and identity:** migrations, Neon client, Google OAuth, owner allowlist, invite creation/redemption, access requests, roles, and audit events.
+2. **Database and identity:** migrations, Neon client, Google OAuth, owner allowlist, roles, and audit events.
 3. **Inbox lifecycle:** random address allocation, uniqueness/retry, account and global caps, listing, message paging, export, delete, and transactional 100-message FIFO retention.
 4. **Mail ingress:** Worker, signed bounded webhook contract, nonce replay checks, MIME parse/sanitization, attachment metadata, storage limits, retry behavior, and test fixtures.
-5. **Inbox interface:** generation, refresh/burst mode, safe email rendering, OTP/link candidates, theme/accessibility, request-invite form, and owner panel.
+5. **Inbox interface:** generation, refresh/burst mode, safe email rendering, OTP/link candidates, theme/accessibility, and owner panel.
 6. **Private deployment readiness:** preview configuration, protected daily housekeeping schedule, manual DNS checklist, secrets checklist, quota visibility, end-to-end mail verification, and owner handoff. Do not perform production DNS changes or deploy without explicit approval.
 
 ## 9. Verification and acceptance scenarios
@@ -146,8 +152,9 @@ Use one protected daily Vercel schedule to remove invite requests older than 30 
 Required checks before calling implementation complete:
 
 - Concurrent creation never issues duplicate addresses; deleted addresses cannot be reissued; account and inbox caps are enforced under concurrency.
-- Members cannot read or mutate another member's inbox; owner access works only for the configured owner and produces audit events.
-- Invalid, expired, reused, and concurrent invite redemptions fail safely. Invite request rate limits and Turnstile failures are enforced.
+- Only the configured owner can sign in; every other Google account is rejected, including any user row left over from invite mode. Owner access produces audit events.
+- `/api/invite-requests` and `/api/invites/redeem` return 404.
+- The session lasts `SESSION_MAX_AGE_DAYS` and renews while the app is in use. A temporary database failure during renewal does not sign the owner out.
 - At 100 messages, insertion of the 101st keeps exactly the newest 100. Export, delete, and warning-at-90 behavior work.
 - Webhook rejects invalid signature, stale timestamp, replayed nonce, oversized body, unknown recipient, malformed request, and unauthorized method.
 - Simulated webhook/database outage produces a retryable failure. Re-delivery after commit may produce a duplicate but cannot silently discard an uncommitted message.
@@ -168,13 +175,14 @@ Document these variables in `.env.example` with placeholder values only:
 - `OWNER_EMAIL`
 - `MAIL_DOMAIN` (placeholder `mail.example.com`; replace with dedicated non-personal receiving domain)
 - `EMAIL_WEBHOOK_SECRET`
-- `TURNSTILE_SECRET_KEY`
-- `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
-- `MAX_ACCOUNTS` (default 10)
-- `MAX_INBOXES_PER_ACCOUNT` (default 5)
+- `SESSION_MAX_AGE_DAYS` (default 180, allowed 1–365)
+- `TURNSTILE_SECRET_KEY` and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (optional; unused in personal mode)
+- `MAX_ACCOUNTS` (default 1)
+- `MAX_INBOXES_PER_ACCOUNT` (default 15)
+- `MAX_ACTIVE_INBOXES_GLOBAL` (default 15)
 - `MAX_MESSAGES_PER_INBOX` (default 100)
 - `MAX_RAW_EMAIL_BYTES` (default 2 MiB)
 - `MAX_STORED_BODY_BYTES` (default 64 KiB)
 - `CRON_SECRET` (protects the daily housekeeping endpoint)
 
-Keep Worker webhook URL and HMAC secret in Worker secrets, not committed configuration. Include production and preview separation. Do not include real domain tokens, OAuth credentials, database URLs, or private invite codes in source control.
+Keep Worker webhook URL and HMAC secret in Worker secrets, not committed configuration. Include production and preview separation. Do not include real domain tokens, OAuth credentials, or database URLs in source control.

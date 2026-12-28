@@ -33,12 +33,12 @@ export interface ResolveOAuthIdentityInput {
 
 export type ResolveOAuthIdentityResult =
   | { status: "active"; user: ActiveUserRecord }
-  | { status: "needs_invite"; oauthSubject: string; email: string }
   | {
       status: "rejected";
       reason:
         | "unverified_email"
         | "invalid_identity"
+        | "owner_only"
         | "account_disabled"
         | "subject_mismatch"
         | "account_cap_reached";
@@ -274,6 +274,10 @@ export async function resolveOAuthIdentity(
   }
 
   const email = parsedEmail.data.toLowerCase();
+  // Checked before the user lookup so pre-existing member rows cannot sign in either.
+  if (email !== env.OWNER_EMAIL.toLowerCase()) {
+    return { status: "rejected", reason: "owner_only" };
+  }
   const now = input.now ?? new Date();
 
   const existingBySubject = await db.query<UserRow>(
@@ -304,14 +308,6 @@ export async function resolveOAuthIdentity(
   );
   if (initialMatch) {
     return initialMatch;
-  }
-
-  if (email !== env.OWNER_EMAIL.toLowerCase()) {
-    return {
-      status: "needs_invite",
-      oauthSubject,
-      email,
-    };
   }
 
   return db.withTransaction(async (tx) => {

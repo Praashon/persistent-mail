@@ -20,7 +20,7 @@ export const RATE_LIMIT_PRESETS = {
   },
   inbox_create: {
     scope: "inbox_create",
-    limit: 5,
+    limit: 15,
     windowSeconds: 3_600,
   },
   export: {

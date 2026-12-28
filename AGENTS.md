@@ -11,11 +11,12 @@ Before changing this repository, read `PLAN.md` and `README.md` in full.
 
 ## Mission and fixed boundaries
 
-Build Persistent Mail as a private, invite-only, receive-only email alias inbox for the owner and a small group of invited users. It is a best-effort personal project with strict limits, not an unlimited public email service.
+Build Persistent Mail as a private, owner-only, receive-only email alias inbox for a single user, its owner. It is a best-effort personal project with strict limits, not an unlimited public email service.
 
 - Follow `PLAN.md` for the selected stack, data model, access rules, retention rules, limits, rollout, and acceptance criteria.
-- The owner can inspect every user's inbox. Make that access visible to users and record owner access in the audit log.
-- Do not implement outbound email, attachment storage, public bulk APIs, unlimited public signup, or time-based message expiry.
+- Only the configured owner can sign in. Do not re-enable invites or additional accounts without a new owner decision recorded in `PLAN.md`.
+- The owner can inspect every inbox. Keep that access disclosed in the UI and record owner access in the audit log.
+- Do not implement outbound email, attachment storage, public bulk APIs, public signup, or time-based message expiry.
 - Do not build Gmail-account provisioning, domain rotation, fingerprint changes, or other ways to evade a website's email restrictions. Never promise acceptance by X/Twitter or any other third party.
 - Never expose message bodies, OAuth credentials, webhook secrets, invite codes, or session tokens in logs, telemetry, error output, screenshots, or commits.
 - Render email content as untrusted input. Keep scripts, forms, remote images, remote styles, and active content blocked.

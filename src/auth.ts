@@ -51,8 +51,6 @@ const devCredentialsSchema = z.object({
     .transform((value) => value.toLowerCase()),
 });
 
-const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
-
 export const { handlers, auth, signIn, signOut } = NextAuth(() => {
   const env = getEnv();
   const isProduction = env.NODE_ENV === "production" || env.VERCEL_ENV === "production";
@@ -102,7 +100,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => {
     providers,
     session: {
       strategy: "jwt",
-      maxAge: SESSION_MAX_AGE_SECONDS,
+      maxAge: env.SESSION_MAX_AGE_DAYS * 24 * 60 * 60,
     },
     cookies: {
       sessionToken: {
@@ -135,7 +133,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => {
             email,
             emailVerified,
           });
-          return resolved.status !== "rejected";
+          if (resolved.status === "rejected") {
+            console.warn(
+              JSON.stringify({
+                event: "auth_signin_rejected",
+                provider: account.provider,
+                reason: resolved.reason,
+              }),
+            );
+            return false;
+          }
+          return true;
         }
 
         if (account?.provider === "dev-credentials" && allowDevBypass) {
@@ -151,7 +159,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => {
             email,
             emailVerified: true,
           });
-          return resolved.status !== "rejected";
+          if (resolved.status === "rejected") {
+            console.warn(
+              JSON.stringify({
+                event: "auth_signin_rejected",
+                provider: account.provider,
+                reason: resolved.reason,
+              }),
+            );
+            return false;
+          }
+          return true;
         }
 
         return false;
@@ -192,14 +210,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => {
             token.needsInvite = false;
             token.oauthSubject = oauthSubject;
             token.oauthProvider = oauthProvider;
-          } else if (resolved.status === "needs_invite") {
-            delete token.userId;
-            delete token.role;
-            delete token.status;
-            token.needsInvite = true;
-            token.oauthSubject = resolved.oauthSubject;
-            token.oauthProvider = oauthProvider;
-            token.email = resolved.email;
           } else {
             delete token.userId;
             delete token.role;
@@ -213,16 +223,23 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => {
 
         const db = getDb();
         if (typeof token.userId === "string" && token.userId.length > 0) {
-          const result = await db.query<LiveUserLookupRow>(
-            `
-              SELECT id, email, role, status
-              FROM users
-              WHERE id = $1
-              LIMIT 1
-            `,
-            [token.userId],
-          );
-          const row = result.rows[0];
+          let row: LiveUserLookupRow | undefined;
+          try {
+            const result = await db.query<LiveUserLookupRow>(
+              `
+                SELECT id, email, role, status
+                FROM users
+                WHERE id = $1
+                LIMIT 1
+              `,
+              [token.userId],
+            );
+            row = result.rows[0];
+          } catch {
+            // Auth.js deletes the session cookie if this callback throws, so a brief DB outage
+            // would sign the owner out. Access checks re-read the user row on every request.
+            return token;
+          }
           if (row) {
             token.email = row.email;
             token.role = row.role;
