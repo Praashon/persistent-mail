@@ -34,8 +34,16 @@ import { signOutAction } from "@/components/auth/actions";
 import { useReaderHistory } from "@/components/inbox/use-reader-history";
 import { SessionKeepalive } from "@/components/auth/session-keepalive";
 import { BrandLink } from "@/components/brand";
+import { AlertsButton } from "@/components/inbox/alerts-button";
 import { MessageDetailPane } from "@/components/inbox/message-detail";
 import { cacheMessage, restoreMessage } from "@/components/inbox/message-state";
+import {
+  playChime,
+  readAlertPreferences,
+  type SeenMessages,
+  showBrowserNotification,
+  trackNewMessages,
+} from "@/components/inbox/notification-sound";
 import { hasSeparateEmail, parseSenderDisplay } from "@/components/inbox/sender-utils";
 import { Button, buttonClass } from "@/components/ui/button";
 import { ApiError, apiFetch, errorMessage, formatRelative } from "@/components/ui/client-utils";
@@ -48,6 +56,7 @@ import { useToast } from "@/components/ui/toast";
 const VIEW_STORAGE_KEY = "pm-inbox-view";
 const BURST_DURATION_SECONDS = 90;
 const BURST_INTERVAL_MS = 5_000;
+const MAX_BROWSER_NOTIFICATIONS = 3;
 
 type ViewMode = "minimal" | "security";
 
@@ -176,6 +185,41 @@ export function InboxWorkspace({
 
   useEffect(() => stopBurst, [stopBurst]);
 
+  const announceMessages = useCallback(
+    (arrived: MessageSummary[]) => {
+      const [first] = arrived;
+      if (!first) {
+        return;
+      }
+      const describe = (message: MessageSummary) => ({
+        sender: parseSenderDisplay(message.sender, message.envelopeFrom).name,
+        subject: message.subject?.trim() || "(No subject)",
+      });
+      notify(
+        arrived.length === 1
+          ? `New email from ${describe(first).sender}`
+          : `${arrived.length} new emails`,
+        "info",
+      );
+      const preferences = readAlertPreferences();
+      if (preferences.sound) {
+        playChime();
+      }
+      if (preferences.browser) {
+        for (const message of arrived.slice(0, MAX_BROWSER_NOTIFICATIONS)) {
+          const { sender, subject } = describe(message);
+          void showBrowserNotification(sender, { body: subject, tag: message.id });
+        }
+      }
+    },
+    [notify],
+  );
+
+  // Newest page seen for the open inbox. Null or another inbox means the next load is not news.
+  const seenMessagesRef = useRef<SeenMessages | null>(
+    initialPage ? trackNewMessages(null, initialPage.inbox.id, initialPage.messages).seen : null,
+  );
+
   const fetchMessages = useCallback(
     async (inboxId: string, opts?: { cursor?: string; silent?: boolean }) => {
       if (opts?.silent && listRequestRef.current) {
@@ -215,6 +259,11 @@ export function InboxWorkspace({
           });
         } else {
           setMessages(received);
+          const { seen, arrived } = trackNewMessages(seenMessagesRef.current, inboxId, received);
+          seenMessagesRef.current = seen;
+          if (mode === "member") {
+            announceMessages(arrived);
+          }
         }
         setNextCursor(page.nextCursor);
       } catch (err) {
@@ -229,7 +278,7 @@ export function InboxWorkspace({
         }
       }
     },
-    [apiBase],
+    [announceMessages, apiBase, mode],
   );
 
   // Inbox changes update the URL through the History API. A route change would load the page again,
@@ -275,6 +324,7 @@ export function InboxWorkspace({
     }
     // Restored from history: the list, messages, and selected inbox may all be out of date.
     loadedInboxIdRef.current = null;
+    seenMessagesRef.current = null;
     setMessages([]);
     apiFetch<{ inboxes: InboxSummary[] }>(
       mode === "owner" ? `${apiBase}?includeDeleted=true` : apiBase,
@@ -894,7 +944,8 @@ export function InboxWorkspace({
             <div className="flex flex-wrap items-center gap-2">
               <CopyButton
                 value={selectedInbox.address}
-                label="Copy (C)"
+                label="Copy"
+                shortcut="C"
                 copiedMessage="Inbox address copied"
               />
               <Button
@@ -907,7 +958,7 @@ export function InboxWorkspace({
                   aria-hidden="true"
                   className={`h-3.5 w-3.5 ${loadingList ? "animate-spin" : ""}`}
                 />
-                Refresh (R)
+                Refresh <span className="max-sm:hidden">(R)</span>
               </Button>
               {selectedInbox.status === "active" ? (
                 burstSecondsLeft > 0 ? (
@@ -925,6 +976,7 @@ export function InboxWorkspace({
                   </Button>
                 )
               ) : null}
+              {isMember ? <AlertsButton /> : null}
             </div>
           </div>
         ) : null}

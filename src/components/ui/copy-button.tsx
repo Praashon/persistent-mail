@@ -22,6 +22,7 @@ export function CopyButton({
   className = "",
   showLabel = true,
   variant = "tonal",
+  shortcut,
 }: {
   value: string;
   label?: string;
@@ -29,6 +30,8 @@ export function CopyButton({
   className?: string;
   showLabel?: boolean;
   variant?: ButtonVariant;
+  /** Keyboard hint after the label, hidden on small screens. */
+  shortcut?: string;
 }) {
   const { notify } = useToast();
   const [copied, setCopied] = useState(false);
@@ -68,6 +71,7 @@ export function CopyButton({
     >
       <Icon aria-hidden="true" className="h-3.5 w-3.5" />
       {showLabel ? <span>{copied ? "Copied" : label}</span> : null}
+      {shortcut ? <span className="max-sm:hidden">({shortcut})</span> : null}
     </button>
   );
 }

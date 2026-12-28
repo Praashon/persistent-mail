@@ -400,7 +400,7 @@ export function MessageDetailPane({
 
         {tab === "text" ? (
           message.textBody.length > 0 ? (
-            <pre className="max-h-[520px] overflow-auto rounded-xl bg-surface-low p-4 font-mono text-[13px] leading-6 break-words whitespace-pre-wrap text-ink">
+            <pre className="mx-auto w-full max-w-[68ch] py-2 font-sans text-[15px] leading-[1.75] break-words whitespace-pre-wrap text-ink">
               {message.textBody}
             </pre>
           ) : (

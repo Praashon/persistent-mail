@@ -110,6 +110,7 @@ Reserved names such as `hi` rely on their own Cloudflare routing rules, which ta
 - Offer JSON and Markdown export, plus per-message and per-inbox deletion. Explain that deleted addresses are not reused.
 - Offer "Clear messages" on an active inbox: after confirmation it permanently deletes every message in it, while the address stays active and keeps receiving mail. The owner-panel version is audit-logged.
 - Provide manual refresh and an opt-in burst mode polling every 5 seconds for at most 90 seconds, then stop automatically.
+- When either finds mail that arrived since the previous check, show an in-app message and, if the user has turned them on, play a chime and show a browser notification with the sender and subject. Both are off by default. There is no push service and no background checking.
 - Warn at 90 messages that the next incoming message will evict the oldest. Automatic eviction still occurs when the 101st message arrives, whether or not the user is online.
 
 ## 5. Database contract

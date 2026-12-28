@@ -52,6 +52,14 @@ list stays laid out but hidden, which preserves its scroll position. `use-reader
 extra history entry while the view is open, so the browser's Back button closes it. The message ID is
 in the entry's state, never in the URL. A reload shows the list.
 
+## New mail alerts
+
+The bell beside Wait for mail turns on a chime (synthesized, no audio file) and browser notifications. Choices
+are kept in `localStorage` (`pm-notify-sound`, `pm-notify-browser`). Alerts fire only when Refresh or Wait
+for mail finds new messages, never on page load, on an inbox switch, or in the owner panel.
+`public/notify-sw.js` exists because Chrome on Android refuses notifications created by a page. It
+handles notification clicks only and has no fetch handler.
+
 ## Performance
 
 - `vercel.json` pins functions to Singapore (`sin1`), next to the Neon database.
