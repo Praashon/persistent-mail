@@ -26,7 +26,8 @@ email service.
 - **Long sessions:** Sign-in lasts 180 days (`SESSION_MAX_AGE_DAYS`, 1–365) and renews about once a
   day while the app is in use. Rotating `AUTH_SECRET` signs out every browser, but not paired phones.
 - **Android pairing:** The "Mobile app" dialog pairs up to 10 phones with a one-time QR code and
-  revokes them. The Android app itself is not built yet.
+  revokes them. The app is in [`android/`](android/); see
+  [`docs/HANDOFF.md`](docs/HANDOFF.md#android-app-phase-3) to install it.
 - **Background notifications (optional):** Web Push for browsers and Firebase for paired phones. Both
   stay off until their keys are set (see `.env.example`).
 - **Receive-only:** No outbound sending, replying, or forwarding.
@@ -127,6 +128,14 @@ Dry-run the Cloudflare Email Worker bundle without deploying:
 pnpm --filter @persistent-mail/email-ingress exec wrangler deploy --dry-run
 ```
 
+### Android app
+
+Needs JDK 17 or later and an Android SDK with platform 35 (`ANDROID_HOME`):
+
+```bash
+cd android && ./gradlew testDebugUnitTest assembleDebug
+```
+
 ### Optional PostgreSQL concurrency tests
 
 By default, `pnpm test` runs against embedded PGlite. To validate row locking, uniqueness retries,
@@ -142,6 +151,8 @@ TEST_DATABASE_URL="postgres://user:pass@localhost:5432/persistent_mail_test" pnp
 ```text
 .
 ├── .github/workflows/ci.yml           # CI pipeline (lint, format, typecheck, tests, dry-run, build)
+├── .github/workflows/android.yml      # Android unit tests and debug APK
+├── android/                           # Native Android app (Kotlin, Gradle; not a pnpm package)
 ├── db/migrations/                     # Checked-in SQL migrations
 ├── docs/
 │   ├── HANDOFF.md                     # Current state and next step

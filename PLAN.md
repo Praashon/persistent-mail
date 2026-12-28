@@ -6,7 +6,7 @@ Persistent Mail is a receive-only email alias and inbox service for one person: 
 
 **Owner decision, 2026-12-28 — personal mode.** The original plan allowed the owner plus up to 9 invited accounts. The owner replaced that with a single-user deployment: 1 account, 30 active inboxes (raised from 15 the same day), a 180-day session that renews while in use, no invite flow, and no Turnstile. The invite tables, services, and owner-side routes remain in the repository but nothing public reaches them. Restoring multi-user access needs a new owner decision.
 
-**Owner decision, 2026-12-28 — Android companion app.** The owner added a personal native Android app for the same single account. It is paired from a signed-in browser and uses its own revocable device token. Phase 1 is the backend, the pairing dialog, and push delivery; the app itself is a later phase. See "Android companion app" in section 4.
+**Owner decision, 2026-12-28 — Android companion app.** The owner added a personal native Android app for the same single account. It is paired from a signed-in browser and uses its own revocable device token. It is built in `android/` and installed directly as an APK, not through an app store. See "Android companion app" in section 4.
 
 The service is private and owner-only. It is not an unlimited public service, is not guaranteed to remain free, and has no uptime or delivery SLA. The owner can inspect all messages, and the sign-in page and privacy notice say so.
 
@@ -128,6 +128,8 @@ Reserved names such as `hi` rely on their own Cloudflare routing rules, which ta
 - **Access.** A device token reaches the account's own inbox, message, and `/api/devices/current` routes. It is refused with 403 on every `/api/owner/**` route, when creating pairing codes, when listing or revoking other devices, and on browser push settings. A request with any bearer header never falls back to the session cookie.
 - **Management.** The "Mobile app" dialog lists active devices and revokes them. A device can revoke itself. Pairing and revoking are audit-logged with the device name, never a code or token.
 - **Push.** Firebase Cloud Messaging HTTP v1 (free Spark plan), called directly without the Firebase SDK. It follows the background push rules above: the same `after()` hook, one attempt, no retry, a 5-second deadline (covering sign-in to Google and all sends), `hide_details`, and counts-only logs. Browsers and phones share the limit of 20 per 10 minutes, and an email sent to both counts once. A `404` or `UNREGISTERED` answer clears that device's push address. A push address belongs to one device row at a time, so pairing a phone again does not notify it twice.
+- **The app.** Kotlin and Jetpack Compose in `android/`, outside the pnpm workspace; Android 8.0 or later. It sends the token only to the paired server, over HTTPS (debug builds also allow plain HTTP to `10.0.2.2`, the emulator's host), and never follows redirects. Credentials are encrypted with a Tink key held by the Android Keystore. Synced mail is kept in the app's private database for offline reading. Backups exclude both. A `401` or unpairing removes both. Tokens, codes, and message content are never logged.
+- **Reading mail in the app.** Email HTML gets the same wrapper and content policy as the web app (`email-srcdoc.ts`; change both together), in a WebView without scripts, network access, images, or file access. Only a tapped `https:` or `mailto:` link opens, in another app. "Wait for mail" checks every 5 seconds for at most 90 seconds and stops when the app leaves the screen.
 - **Privacy.** Unlike Web Push, FCM messages are not end-to-end encrypted: Google can read the sender and subject unless details are hidden. The privacy notice says so.
 
 #### Retention warning
@@ -195,6 +197,7 @@ Required checks before calling implementation complete:
 - Only the configured owner can sign in; every other Google account is rejected, including any user row left over from invite mode. Owner access produces audit events.
 - A push that fails, times out, or cannot be scheduled leaves the webhook response and the stored message unchanged. Endpoints outside the push allowlist and malformed keys are rejected with 400.
 - A pairing code works once, expires after 5 minutes, and is rate-limited; the 11th device is refused. A revoked or invalid device token gets 401 even beside a valid cookie, and a valid one gets 403 on owner and pairing-code routes. No raw code or token is stored.
+- The Android app rejects pairing codes for the wrong version, a non-HTTPS server, or a malformed code; blocks every link scheme except `https:` and `mailto:`; and removes credentials and saved mail on a `401`.
 - FCM failures, timeouts, and bad settings never affect the webhook response, the stored message, or browser push.
 - `/api/invite-requests` and `/api/invites/redeem` return 404.
 - The session lasts `SESSION_MAX_AGE_DAYS` and renews while the app is in use. A temporary database failure during renewal does not sign the owner out.

@@ -1,7 +1,7 @@
 # Handoff
 
-Last updated: 2026-12-28. Status: **deployed and live-verified** up to `fa5be48`.
-Phase 1 of the Android app is implemented locally but not deployed.
+Last updated: 2026-12-29. Status: **deployed and live-verified** up to `fa5be48`.
+The Android app is built and tested against a local server, but its backend (`8c66152`) is not deployed yet.
 [`PLAN.md`](../PLAN.md) is the canonical specification.
 
 ## Current architecture
@@ -71,9 +71,9 @@ device, hides details, or turns it off everywhere. `sign-out-form.tsx` turns it 
 installable. Without the keys, the switch is not shown. In production the migration is applied and the
 three `VAPID_*` variables are set.
 
-## Android companion app, phase 1
+## Android backend, phase 1
 
-Backend and pairing dialog only; there is no Android app yet. The rules are in `PLAN.md` section 4.
+The server side and the pairing dialog. The rules are in `PLAN.md` section 4.
 
 - `src/lib/services/devices.ts` and `/api/devices/**` handle pairing, listing, revoking, and push
   settings. `mobile-app-button.tsx` is the dialog, drawing its QR code with `qrcode.react`.
@@ -88,6 +88,37 @@ Backend and pairing dialog only; there is no Android app yet. The rules are in `
 To deploy (needs owner approval): apply `0003_mobile_devices.sql` on Neon **first**, because daily
 housekeeping fails without its tables, then deploy. Android push stays off until the three `FCM_*`
 variables are set.
+
+## Android app, phase 3
+
+A Kotlin and Compose app in `android/`, package `com.prashon.persistentmail`, Android 8.0 or later.
+
+- `data/`: `MailApi` (HTTP), `Session` (one pairing at a time; a `401` wipes it), `MailRepository`, the
+  Room cache, and the encrypted credentials. `mail/`: plain Kotlin rules with unit tests. `ui/`:
+  screens. `push/`: Firebase messages and notifications.
+- `mail/EmailDocument.kt` is a copy of `email-srcdoc.ts`. Change both together.
+- Library versions are the newest that build with `compileSdk 35`. Raise that before raising them.
+- `google-services.json` is optional and ignored by Git. Without it, notifications are turned off.
+- Sharing from a message exports that message only. "Export inbox" in the inbox menu uses the server's
+  export, which always covers the whole inbox.
+
+### Install the APK
+
+The server must run the phase 1 backend first, or pairing fails.
+
+1. On GitHub, open **Actions → Android** and choose the newest successful run. It starts on a push that
+   touches `android/`, or by hand with **Run workflow**.
+2. Under **Artifacts**, download `persistent-mail-debug-apk` and unzip it.
+3. Copy `app-debug.apk` to the phone, open it, and allow installs from that source. With a cable,
+   `adb install app-debug.apk` does the same.
+4. In the web app, open **Mobile app → Pair Android device** and scan the code.
+
+Each workflow run signs with a new debug key, so Android refuses to update an earlier APK. Unpair and
+uninstall the old one first. A fixed signing key in GitHub secrets would remove this step.
+
+For notifications, store the Firebase file as the repository secret `ANDROID_GOOGLE_SERVICES_JSON`
+(the output of `base64 -w0 android/app/google-services.json`) and set the three `FCM_*` variables on
+Vercel.
 
 ## Performance
 
@@ -117,6 +148,10 @@ variables are set.
   while the app was down.
 - Android phase 1 on a local dev server with headless Chromium: pairing, QR content, code reuse and
   expiry, token access and refusals, revoking. FCM was tested only against a stand-in for Google.
+- Android app on an Android 15 emulator against a local server: pairing by camera and by typing, every
+  screen in light mode, reading offline, waiting for mail, sharing, revoking, and unpairing with and
+  without a connection. A hostile email placed directly in the app's database made no network
+  request. Notifications were tested with simulated pushes, not through Firebase.
 
 ## Live in production
 

@@ -11,6 +11,17 @@ next-env.d.ts
 .directory
 .data/
 
+# Android app
+android/app/google-services.json
+# Firebase service account keys: private, and used only as FCM_* variables on the server
+*firebase-adminsdk*.json
+android/local.properties
+android/.gradle/
+android/.kotlin/
+android/**/build/
+android/**/*.jks
+android/**/*.keystore
+
 # Raw Stitch design exports (reference only)
 stitch_tempmail_designs/
 Design-Files/

@@ -21,6 +21,7 @@ const eslintConfig = [
       "next-env.d.ts",
       "stitch_tempmail_designs/**",
       "public/images/**",
+      "android/**",
     ],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
