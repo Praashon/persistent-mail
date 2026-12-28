@@ -12,6 +12,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import type { AuthSummary, MessageDetail } from "@/lib/services/inboxes";
 import { buildEmailSrcDoc } from "@/components/inbox/email-srcdoc";
+import { hasSeparateEmail, parseSenderDisplay } from "@/components/inbox/sender-utils";
 import { Button } from "@/components/ui/button";
 import { formatBytes, formatDateTime } from "@/components/ui/client-utils";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -153,41 +154,29 @@ export function MessageDetailPane({
     );
   }
 
+  const sender = parseSenderDisplay(message.sender, message.envelopeFrom);
+  const envelopeFrom = message.envelopeFrom?.trim();
+  const showEnvelope =
+    Boolean(envelopeFrom) && envelopeFrom?.toLowerCase() !== sender.email?.toLowerCase();
   const otps = message.extractedCandidates.otps;
   const hasCandidates = otps.length > 0 || safeLinks.length > 0;
 
   return (
     <article className="cairn-panel flex flex-col gap-4 rounded-[14px] bg-surface-lowest p-5 shadow-soft">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-display text-[22px] leading-7 break-words text-ink">
-              {message.subject?.trim() || "(No subject)"}
-            </h2>
-            {message.bodyTruncated ? (
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
+        <div className="min-w-0 max-w-full flex-1">
+          <h2 className="font-display text-[22px] leading-[1.25] break-words text-ink sm:text-[26px]">
+            {message.subject?.trim() || "(No subject)"}
+          </h2>
+          {message.bodyTruncated ? (
+            <div className="mt-2">
               <Badge tone="warning">
                 <AlertTriangle aria-hidden="true" className="h-3 w-3" />
                 Truncated (64 KiB cap)
               </Badge>
-            ) : null}
-          </div>
-          <dl className="mt-2 grid grid-cols-1 gap-1 text-[13px] text-ink-muted sm:grid-cols-[auto_1fr] sm:gap-x-3">
-            <dt className="font-semibold text-ink">From</dt>
-            <dd className="font-mono break-all">
-              {message.sender ?? message.envelopeFrom ?? "Unknown sender"}
-            </dd>
-            {message.envelopeFrom && message.envelopeFrom !== message.sender ? (
-              <>
-                <dt className="font-semibold text-ink">Envelope</dt>
-                <dd className="font-mono break-all">{message.envelopeFrom}</dd>
-              </>
-            ) : null}
-            <dt className="font-semibold text-ink">Received</dt>
-            <dd className="font-mono">
-              {formatDateTime(message.receivedAt)} · {formatBytes(message.rawSizeBytes)} raw
-            </dd>
-          </dl>
+            </div>
+          ) : null}
         </div>
 
         <Button
@@ -200,6 +189,51 @@ export function MessageDetailPane({
           <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
           Delete message
         </Button>
+      </div>
+
+      {/* Sender */}
+      <div className="flex flex-col gap-3 rounded-[10px] bg-surface-low p-3.5 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-primary text-[15px] font-semibold text-on-primary"
+          >
+            {sender.initial}
+          </span>
+          <div className="min-w-0">
+            <p className="text-[15px] leading-[20px] font-semibold break-words text-ink">
+              <span className="sr-only">From: </span>
+              {sender.name}
+            </p>
+            {hasSeparateEmail(sender) ? (
+              <p className="mt-0.5 font-mono text-[13px] break-all text-ink-muted">
+                {sender.email}
+              </p>
+            ) : null}
+            {showEnvelope ? (
+              <p className="mt-1 text-[12px] break-all text-ink-muted">
+                Envelope-From: <span className="font-mono">{envelopeFrom}</span>
+              </p>
+            ) : null}
+          </div>
+          {sender.email ? (
+            <CopyButton
+              value={sender.email}
+              label="Copy sender address"
+              copiedMessage="Sender address copied"
+              showLabel={false}
+              variant="ghost"
+              className="shrink-0"
+            />
+          ) : null}
+        </div>
+        <div className="shrink-0 text-[12px] leading-[18px] text-ink-muted sm:text-right">
+          <p>
+            <span className="sr-only">Received: </span>
+            {formatDateTime(message.receivedAt)}
+          </p>
+          <p className="font-mono">{formatBytes(message.rawSizeBytes)} raw</p>
+        </div>
       </div>
 
       {/* Heuristic OTP & link candidates */}

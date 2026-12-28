@@ -23,6 +23,7 @@ import type {
   PaginatedMessages,
 } from "@/lib/services/inboxes";
 import { MessageDetailPane } from "@/components/inbox/message-detail";
+import { hasSeparateEmail, parseSenderDisplay } from "@/components/inbox/sender-utils";
 import { Button, buttonClass, inputClass, labelClass } from "@/components/ui/button";
 import { CharacterStage } from "@/components/ui/character-stage";
 import { apiFetch, errorMessage, formatRelative } from "@/components/ui/client-utils";
@@ -752,50 +753,73 @@ export function InboxWorkspace({
                     <ul className="flex flex-col gap-2">
                       {messages.map((msg) => {
                         const active = msg.id === selectedMessageId;
+                        const sender = parseSenderDisplay(msg.sender, msg.envelopeFrom);
+                        const subject = msg.subject?.trim();
                         return (
                           <li key={msg.id}>
                             <button
                               type="button"
                               onClick={() => void openMessage(selectedInbox.id, msg.id)}
-                              className={`cairn-btn flex w-full flex-col gap-1 rounded-[10px] p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                              aria-current={active ? "true" : undefined}
+                              className={`cairn-btn flex w-full items-start gap-3 rounded-[10px] p-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                                 active
-                                  ? "bg-surface-lowest shadow-teal"
+                                  ? "bg-surface-lowest shadow-teal ring-2 ring-primary/40"
                                   : "bg-surface-lowest/75 hover:bg-surface-lowest"
                               }`}
                             >
-                              <div className="flex items-start justify-between gap-2">
-                                <span className="truncate text-[13px] font-semibold text-ink">
-                                  {msg.subject?.trim() || "(No subject)"}
-                                </span>
-                                <span className="shrink-0 font-mono text-[11px] text-outline">
-                                  {formatRelative(msg.receivedAt)}
-                                </span>
-                              </div>
-                              <span className="truncate font-mono text-[12px] text-ink-muted">
-                                {msg.sender ?? msg.envelopeFrom ?? "Unknown sender"}
+                              <span
+                                aria-hidden="true"
+                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-[15px] font-semibold ${
+                                  active ? "bg-primary text-on-primary" : "bg-surface-high text-ink"
+                                }`}
+                              >
+                                {sender.initial}
                               </span>
-                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                {msg.attachmentCount > 0 ? (
-                                  <Badge tone="neutral">
-                                    <Paperclip aria-hidden="true" className="h-3 w-3" />
-                                    {msg.attachmentCount}
-                                  </Badge>
+                              <span className="flex min-w-0 flex-1 flex-col">
+                                <span className="flex min-w-0 items-baseline justify-between gap-3">
+                                  <span className="min-w-0 truncate text-[14px] font-semibold text-ink">
+                                    {sender.name}
+                                  </span>
+                                  <span className="shrink-0 font-mono text-[12px] text-ink-muted">
+                                    {formatRelative(msg.receivedAt)}
+                                  </span>
+                                </span>
+                                {sender.email && hasSeparateEmail(sender) ? (
+                                  <span
+                                    title={sender.email}
+                                    className="truncate font-mono text-[12px] text-ink-muted"
+                                  >
+                                    {sender.email}
+                                  </span>
                                 ) : null}
-                                {msg.otpCount > 0 ? (
-                                  <Badge tone="primary">{msg.otpCount} OTP?</Badge>
-                                ) : null}
-                                {msg.bodyTruncated ? (
-                                  <Badge tone="warning">
-                                    <AlertTriangle aria-hidden="true" className="h-3 w-3" />
-                                    64 KiB cap
-                                  </Badge>
-                                ) : null}
-                                {viewMode === "security" && msg.authSummary.available ? (
-                                  <Badge tone="neutral">
-                                    dmarc:{msg.authSummary.dmarc ?? "none"}
-                                  </Badge>
-                                ) : null}
-                              </div>
+                                <span
+                                  className={`mt-1.5 line-clamp-2 text-[14px] leading-[20px] font-medium break-words ${subject ? "text-ink" : "text-ink-muted"}`}
+                                >
+                                  {subject || "(No subject)"}
+                                </span>
+                                <span className="mt-2 flex flex-wrap items-center gap-1.5 empty:hidden">
+                                  {msg.attachmentCount > 0 ? (
+                                    <Badge tone="neutral">
+                                      <Paperclip aria-hidden="true" className="h-3 w-3" />
+                                      {msg.attachmentCount}
+                                    </Badge>
+                                  ) : null}
+                                  {msg.otpCount > 0 ? (
+                                    <Badge tone="primary">{msg.otpCount} OTP?</Badge>
+                                  ) : null}
+                                  {msg.bodyTruncated ? (
+                                    <Badge tone="warning">
+                                      <AlertTriangle aria-hidden="true" className="h-3 w-3" />
+                                      64 KiB cap
+                                    </Badge>
+                                  ) : null}
+                                  {viewMode === "security" && msg.authSummary.available ? (
+                                    <Badge tone="neutral">
+                                      dmarc:{msg.authSummary.dmarc ?? "none"}
+                                    </Badge>
+                                  ) : null}
+                                </span>
+                              </span>
                             </button>
                           </li>
                         );

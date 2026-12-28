@@ -1,18 +1,18 @@
 # Handoff
 
-Last updated: 2026-12-28. Status: personal mode implemented, **not deployed**.
+Last updated: 2026-12-28. Status: **deployed and live-verified**.
 [`PLAN.md`](../PLAN.md) is the canonical specification.
 
 ## Current architecture
 
-- **App:** Next.js 15 App Router on Node.js, intended for Vercel Hobby. Server-rendered pages plus
+- **App:** Next.js 15 App Router on Node.js, on Vercel Hobby. Server-rendered pages plus
   JSON routes under `src/app/api`.
 - **Sign-in:** Google OAuth through Auth.js. Only `OWNER_EMAIL` can sign in. Sessions are signed
   JWT cookies; access checks re-read the user row from the database on every request.
 - **Database:** Neon Postgres in preview/production, PGlite locally. One migration,
   `db/migrations/0001_initial_schema.sql`.
-- **Mail ingress:** the Cloudflare Email Worker (`workers/email-ingress`) signs each raw message and
-  posts it to `/api/webhooks/email`, which verifies, parses, sanitizes, and stores it.
+- **Mail ingress:** the live Cloudflare Email Worker is `workers/mailto-router`. It signs each raw
+  message and posts it to `/api/webhooks/email`, which verifies, parses, sanitizes, and stores it.
 - **Housekeeping:** daily Vercel cron to `/api/cron/housekeeping`.
 
 ## What changed for personal mode
@@ -50,13 +50,23 @@ Last updated: 2026-12-28. Status: personal mode implemented, **not deployed**.
   name, rejection of unknown, reserved, and foreign addresses, the forward, and a temporary failure
   while the app was down.
 
-Not verified: real Google OAuth, Neon, Vercel, live mail delivery, screen readers.
+## Live in production
+
+The owner confirmed on 2026-12-28 that Vercel, Google OAuth, Neon Postgres, and the Cloudflare
+`mailto-router` Worker are deployed and work together. All three mail paths were verified end to end:
+
+1. A custom Persistent Mail address reaches its inbox.
+2. The reserved `hi` address still reaches the owner's personal mailbox.
+3. Mail to the personal forwarding subdomain is still forwarded.
+
+Real domains, personal addresses, and database identifiers stay out of this repository.
+
+Not yet confirmed: a successful scheduled housekeeping run, Worker CPU time against the 10 ms limit
+on a large message, and screen readers.
 
 ## Next step
 
-Connect Neon, Google OAuth, and Vercel, then switch the live `mailto-router` Worker. Follow
-[`DNS_AND_DEPLOYMENT_CHECKLIST.md`](DNS_AND_DEPLOYMENT_CHECKLIST.md); DNS, credentials, and deploys
-each need explicit owner approval.
+Confirm in the Vercel logs that the daily housekeeping cron (03:00 UTC) has run successfully.
 
 ## Production mail routing (settled 2026-12-28)
 
@@ -79,14 +89,12 @@ imports, so it can be pasted into the Cloudflare dashboard. Routing order:
 `MAX_RAW_EMAIL_BYTES` is also optional (default 2 MiB). Tests live in
 `workers/email-ingress/tests/mailto-router.test.ts` and run with `pnpm test:worker`.
 
-Before replacing the live Worker (needs owner approval):
+Before changing the live Worker again (needs owner approval):
 
-- Save a copy of its current code and confirm it has no rules beyond the subdomain forward. Pasting
-  this file replaces everything in it.
-- Confirm `hi` and any other personal address on the domain has its own Cloudflare routing rule. The
+- Save a copy of its current code. Pasting this file replaces everything in it.
+- Keep a dedicated Cloudflare routing rule for `hi` and any other personal address on the domain. The
   catch-all rejects reserved names and any name that is not an active inbox.
-- Set all settings before switching the code. If only one of the two forward settings is present,
-  personal mail to that subdomain is rejected.
+- Keep both forward settings present. If only one is set, personal mail to that subdomain is rejected.
 
 ## Follow-ups
 
