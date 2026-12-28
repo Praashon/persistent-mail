@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Dices,
@@ -15,7 +14,7 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
 import type {
   InboxSummary,
   MessageDetail,
@@ -47,6 +46,9 @@ const utilityLink =
 const emptyIcon =
   "flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-container text-on-primary-container";
 
+/** Server data already shown once. Seeing it again means Back or Forward restored an old page. */
+const shownServerData = new WeakSet<InboxSummary[]>();
+
 export function InboxWorkspace({
   mode,
   initialInboxes,
@@ -75,7 +77,6 @@ export function InboxWorkspace({
   apiBase: "/api/inboxes" | "/api/owner/inboxes";
   routeBase: "/inboxes" | "/owner/inboxes";
 }) {
-  const router = useRouter();
   const { notify } = useToast();
 
   const [inboxes, setInboxes] = useState<InboxSummary[]>(initialInboxes);
@@ -116,11 +117,13 @@ export function InboxWorkspace({
   const messageCacheRef = useRef(new Map<string, MessageDetail>());
   const deletedIdsRef = useRef(new Set<string>());
 
-  // Current selection, for requests that finish after the user has moved on.
+  // Current selection, for requests and history events that arrive after a render.
   const selectionRef = useRef({ inboxId: selectedInboxId, messageId: selectedMessageId });
+  const inboxesRef = useRef(inboxes);
   useEffect(() => {
     selectionRef.current = { inboxId: selectedInboxId, messageId: selectedMessageId };
-  }, [selectedInboxId, selectedMessageId]);
+    inboxesRef.current = inboxes;
+  }, [inboxes, selectedInboxId, selectedMessageId]);
 
   // Relative times depend on the reader's clock and locale, so the server leaves them blank.
   const [hydrated, setHydrated] = useState(false);
@@ -218,6 +221,73 @@ export function InboxWorkspace({
     },
     [apiBase],
   );
+
+  // Inbox changes update the URL through the History API. A route change would load the page again,
+  // fetch the messages twice, and drop the opened-message cache.
+  const selectInboxFromUrl = useCallback(
+    (available: InboxSummary[]) => {
+      const path = window.location.pathname;
+      if (path !== routeBase && !path.startsWith(`${routeBase}/`)) {
+        return;
+      }
+      const urlId = path.slice(routeBase.length + 1);
+      const fallbackId = available[0]?.id ?? null;
+      if (urlId && !available.some((item) => item.id === urlId)) {
+        // The address in history was deleted since.
+        window.history.replaceState(
+          null,
+          "",
+          fallbackId ? `${routeBase}/${fallbackId}` : routeBase,
+        );
+        setSelectedInboxId(fallbackId);
+      } else {
+        setSelectedInboxId(urlId || fallbackId);
+      }
+    },
+    [routeBase],
+  );
+
+  useEffect(() => {
+    const onPopState = () => selectInboxFromUrl(inboxesRef.current);
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [selectInboxFromUrl]);
+
+  const checkedServerDataRef = useRef(false);
+  useEffect(() => {
+    if (checkedServerDataRef.current) {
+      return;
+    }
+    checkedServerDataRef.current = true;
+    if (!shownServerData.has(initialInboxes)) {
+      shownServerData.add(initialInboxes);
+      return;
+    }
+    // Restored from history: the list, messages, and selected inbox may all be out of date.
+    loadedInboxIdRef.current = null;
+    setMessages([]);
+    apiFetch<{ inboxes: InboxSummary[] }>(
+      mode === "owner" ? `${apiBase}?includeDeleted=true` : apiBase,
+    )
+      .then((res) => {
+        setInboxes(res.inboxes);
+        selectInboxFromUrl(res.inboxes);
+      })
+      .catch((err: unknown) =>
+        setWorkspaceError(errorMessage(err, "Could not refresh your inboxes.")),
+      );
+  }, [apiBase, initialInboxes, mode, selectInboxFromUrl]);
+
+  const handleInboxClick = (event: MouseEvent<HTMLAnchorElement>, inboxId: string) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return; // Let the browser open a new tab or window.
+    }
+    event.preventDefault();
+    if (inboxId !== selectedInboxId) {
+      window.history.pushState(null, "", `${routeBase}/${inboxId}`);
+      setSelectedInboxId(inboxId);
+    }
+  };
 
   // Load messages when the selected inbox changes, unless the server already sent them.
   useEffect(() => {
@@ -326,7 +396,7 @@ export function InboxWorkspace({
       setInboxes((prev) => [res.inbox, ...prev]);
       setSelectedInboxId(res.inbox.id);
       notify(`Created ${res.inbox.address}`, "success");
-      router.replace(`${routeBase}/${res.inbox.id}`);
+      window.history.replaceState(null, "", `${routeBase}/${res.inbox.id}`);
     } catch (err) {
       const msg = errorMessage(err, "Could not create inbox.");
       setCreateError(msg);
@@ -431,7 +501,7 @@ export function InboxWorkspace({
         setInboxes(remaining);
         const nextId = remaining[0]?.id ?? null;
         setSelectedInboxId(nextId);
-        router.replace(nextId ? `${routeBase}/${nextId}` : routeBase);
+        window.history.replaceState(null, "", nextId ? `${routeBase}/${nextId}` : routeBase);
       }
     } catch (err) {
       const msg = errorMessage(err, "Could not delete inbox.");
@@ -816,9 +886,9 @@ export function InboxWorkspace({
                 const active = inbox.id === selectedInboxId;
                 return (
                   <li key={inbox.id} className="max-w-[240px] shrink-0 lg:max-w-none">
-                    <Link
+                    <a
                       href={`${routeBase}/${inbox.id}`}
-                      onClick={() => setSelectedInboxId(inbox.id)}
+                      onClick={(event) => handleInboxClick(event, inbox.id)}
                       aria-current={active ? "page" : undefined}
                       title={inbox.address}
                       className={`pm-btn block rounded-xl border px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ${
@@ -852,7 +922,7 @@ export function InboxWorkspace({
                           {inbox.ownerEmail}
                         </span>
                       ) : null}
-                    </Link>
+                    </a>
                   </li>
                 );
               })}

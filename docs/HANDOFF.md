@@ -54,6 +54,9 @@ message in an inbox. The inbox stays active. Deleting an inbox still leaves a pe
   two parallel queries for a message list. Each checks ownership itself. Owner routes keep their
   transaction and audit entry.
 - Inbox pages render the first page of messages on the server.
+- Switching, creating, and deleting inboxes changes the URL with `history.pushState` or `replaceState`,
+  not the Next.js router, so the page and its opened-message cache stay in place. When Back or Forward
+  restores an old copy of the page, the workspace refreshes its inbox list and messages.
 - The inbox keeps up to 50 opened messages in memory, cancels outdated requests, and removes a deleted
   message at once, restoring it if the server refuses. Owner reads are never cached, so each one is
   audit-logged.
