@@ -145,6 +145,7 @@ TEST_DATABASE_URL="postgres://user:pass@localhost:5432/persistent_mail_test" pnp
 ├── src/                               # Next.js App Router app, API routes, auth, DB, security libs
 ├── tests/                             # Automated Vitest test suites
 ├── workers/email-ingress/             # Cloudflare Email Worker and wrangler.toml
+├── workers/mailto-router/             # Paste-ready catch-all Email Worker for a shared domain
 ├── .env.example                       # Placeholder environment variable contract
 ├── next.config.ts                     # Security headers (CSP, Referrer-Policy, frame-ancestors)
 ├── vercel.json                        # Daily protected housekeeping cron configuration

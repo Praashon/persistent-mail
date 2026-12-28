@@ -89,7 +89,19 @@ The `.np` registry describes `.np` registrations as free, but registration cost 
 
 Cloudflare Workers Free currently lists 100,000 requests/day and 10 ms CPU per invocation, so full MIME parsing in the Worker is not an acceptable dependency. Verify limits and runtime behavior during implementation. [Cloudflare Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Email Worker retry guidance](https://developers.cloudflare.com/email-service/api/route-emails/email-handler/)
 
-On the production domain, an existing catch-all Email Worker (`Mail to Router`) may dispatch recipients whose local part is a 26-character Base32 address to Persistent Mail's signed webhook, using the same contract and failure behavior as above. It must leave its other routing rules untouched. Changing that live Worker requires explicit owner approval. That 26-character match does not cover owner-chosen names such as `netflix`: mail to them arrives only if the Worker also dispatches those recipients. How it identifies them is an open decision that must be settled before custom names are used on the production domain.
+#### Production routing: `mailto-router`
+
+**Settled 2026-12-28.** The production domain's catch-all Email Worker is `mailto-router` ([`workers/mailto-router/worker.js`](workers/mailto-router/worker.js)), a single file with no imports so it can be pasted into the Cloudflare dashboard. It follows the contract and failure behavior above and routes each message in this order:
+
+1. **Personal forward.** Mail to `@FORWARD_SUBDOMAIN` goes to `PERSONAL_FORWARD_EMAIL`. This existing rule runs first and does not depend on the webhook settings.
+2. **Persistent Mail.** Mail to `@MAIL_DOMAIN` whose local part passes the address-name rules and is not reserved goes to the signed webhook. The webhook decides whether the inbox exists: 404 for an unknown or deleted address becomes a permanent rejection. This covers custom and random addresses alike. Reserved and invalid names are rejected without calling the webhook.
+3. **Fallback.** Everything else is rejected with `Address does not exist`.
+
+Temporary webhook failures, bad credentials, and missing settings fail the invocation so the sender retries; they never bounce mail permanently. Redirects are not followed, so `WEBHOOK_URL` must be the final URL.
+
+Worker settings: `MAIL_DOMAIN`, `WEBHOOK_URL`, and `EMAIL_WEBHOOK_SECRET` are required. `FORWARD_SUBDOMAIN` and `PERSONAL_FORWARD_EMAIL` are optional and must be set together. `MAX_RAW_EMAIL_BYTES` is optional (default 2 MiB). Keep every real value in Cloudflare, never in the repository.
+
+Reserved names such as `hi` rely on their own Cloudflare routing rules, which take precedence over the catch-all. If a reserved name reaches this Worker, it is rejected. `workers/email-ingress` remains the alternative for a domain used only by Persistent Mail; attach one of the two to a domain, not both. Changing the live Worker requires explicit owner approval.
 
 ### Read, refresh, export, and deletion
 

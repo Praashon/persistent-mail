@@ -46,22 +46,47 @@ Last updated: 2026-12-28. Status: personal mode implemented, **not deployed**.
   unless `TEST_DATABASE_URL` is set.
 - Local dev server with Postgres 17 and headless Chromium: owner sign-in, non-owner rejection,
   180-day cookie, daily renewal, session surviving a stopped database, 15-inbox limit, sign-out.
+- `mailto-router` in the local Workers runtime (`wrangler dev`) against the app: delivery to a custom
+  name, rejection of unknown, reserved, and foreign addresses, the forward, and a temporary failure
+  while the app was down.
 
 Not verified: real Google OAuth, Neon, Vercel, live mail delivery, screen readers.
 
 ## Next step
 
-Connect Neon, Google OAuth, Vercel, and the `Mail to Router` integration. Follow
+Connect Neon, Google OAuth, and Vercel, then switch the live `mailto-router` Worker. Follow
 [`DNS_AND_DEPLOYMENT_CHECKLIST.md`](DNS_AND_DEPLOYMENT_CHECKLIST.md); DNS, credentials, and deploys
 each need explicit owner approval.
 
-`Mail to Router` is the existing catch-all Email Worker on the production domain. Per `PLAN.md` §4 it
-may dispatch 26-character Base32 recipients to the signed webhook and must leave its other routing
-rules untouched.
+## Production mail routing (settled 2026-12-28)
 
-**Blocker for custom names in production:** that 26-character match misses names like `netflix`, so
-their mail would never reach this app. Decide how the router identifies them first, for example by
-sending every recipient no other rule matches to the webhook, which returns 404 for unknown names.
+`workers/mailto-router/worker.js` is the catch-all Email Worker for the production domain. It has no
+imports, so it can be pasted into the Cloudflare dashboard. Routing order:
+
+1. `@FORWARD_SUBDOMAIN` is forwarded to `PERSONAL_FORWARD_EMAIL`.
+2. Valid, non-reserved `@MAIL_DOMAIN` names, custom or random, go to the signed webhook. Unknown
+   addresses get a 404 there and are rejected.
+3. Everything else is rejected.
+
+| Setting                  | Required                                            | Store as |
+| ------------------------ | --------------------------------------------------- | -------- |
+| `MAIL_DOMAIN`            | Yes; must match the web app                         | Variable |
+| `WEBHOOK_URL`            | Yes; final `/api/webhooks/email` URL, no redirects  | Secret   |
+| `EMAIL_WEBHOOK_SECRET`   | Yes; must match the web app                         | Secret   |
+| `FORWARD_SUBDOMAIN`      | Optional; set together with the next one            | Variable |
+| `PERSONAL_FORWARD_EMAIL` | Optional; a verified Cloudflare destination address | Secret   |
+
+`MAX_RAW_EMAIL_BYTES` is also optional (default 2 MiB). Tests live in
+`workers/email-ingress/tests/mailto-router.test.ts` and run with `pnpm test:worker`.
+
+Before replacing the live Worker (needs owner approval):
+
+- Save a copy of its current code and confirm it has no rules beyond the subdomain forward. Pasting
+  this file replaces everything in it.
+- Confirm `hi` and any other personal address on the domain has its own Cloudflare routing rule. The
+  catch-all rejects reserved names and any name that is not an active inbox.
+- Set all settings before switching the code. If only one of the two forward settings is present,
+  personal mail to that subdomain is rejected.
 
 ## Follow-ups
 
