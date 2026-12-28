@@ -14,6 +14,8 @@ export async function GET(req: Request): Promise<Response> {
     }
 
     const result = await runHousekeeping(getDb());
+    // Row counts only. A successful run leaves no other trace.
+    console.info(JSON.stringify({ event: "housekeeping_complete", ...result.deleted }));
     return Response.json(result, {
       status: 200,
       headers: {

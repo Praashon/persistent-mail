@@ -765,12 +765,14 @@ describe("identity, invites, owner controls, and housekeeping", () => {
       expect(verifyCronSecret("Bearer secret-123", "")).toBe(false);
       expect(verifyCronSecret("Bearer secret-123", "secret-123")).toBe(true);
 
+      const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
       const denied = await cronHousekeepingGet(
         new Request("http://localhost/api/cron/housekeeping", {
           headers: { authorization: "Bearer wrong-secret" },
         }),
       );
       expect(denied.status).toBe(401);
+      expect(info).not.toHaveBeenCalled();
 
       const allowed = await cronHousekeepingGet(
         new Request("http://localhost/api/cron/housekeeping", {
@@ -778,6 +780,16 @@ describe("identity, invites, owner controls, and housekeeping", () => {
         }),
       );
       expect(allowed.status).toBe(200);
+      expect(info.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([
+        {
+          event: "housekeeping_complete",
+          inviteRequests: 0,
+          auditEvents: 0,
+          inviteCodes: 0,
+          webhookNonces: 0,
+          rateLimits: 0,
+        },
+      ]);
     });
 
     it("deletes expired retention records while preserving ALL inboxes and messages", async () => {

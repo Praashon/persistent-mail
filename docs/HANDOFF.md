@@ -85,7 +85,8 @@ on a large message, and screen readers.
 
 ## Next step
 
-Confirm in the Vercel logs that the daily housekeeping cron (03:00 UTC) has run successfully.
+Confirm in the Vercel logs that the daily housekeeping cron (03:00 UTC) has run. A successful run logs
+one line, `housekeeping_complete`, with the number of rows removed from each table.
 
 ## Production mail routing (settled 2026-12-28)
 
