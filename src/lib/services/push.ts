@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 // Version 4 has named exports only, although its type package still declares a default one.
 import { sendNotification } from "web-push";
 import { z } from "zod";
@@ -137,6 +137,27 @@ export async function savePushSubscription(
       );
     }
   });
+}
+
+/** Lists devices by a hash of their address, which lets a browser recognize only itself. */
+export async function listPushDevices(
+  db: DbClient,
+  userId: string,
+): Promise<{ id: string; hideDetails: boolean }[]> {
+  const { rows } = await db.query<{ endpoint: string; hide_details: boolean }>(
+    `
+      SELECT endpoint, hide_details
+      FROM push_subscriptions
+      WHERE user_id = $1
+      ORDER BY created_at DESC, id
+      LIMIT $2
+    `,
+    [userId, MAX_PUSH_DEVICES],
+  );
+  return rows.map((row) => ({
+    id: createHash("sha256").update(row.endpoint).digest("hex"),
+    hideDetails: row.hide_details,
+  }));
 }
 
 /** Removes one device, or every device of the account when no endpoint is given. */

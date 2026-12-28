@@ -30,7 +30,7 @@ import type {
   MessageSummary,
   PaginatedMessages,
 } from "@/lib/services/inboxes";
-import { signOutAction } from "@/components/auth/actions";
+import { SignOutForm } from "@/components/auth/sign-out-form";
 import { useReaderHistory } from "@/components/inbox/use-reader-history";
 import { SessionKeepalive } from "@/components/auth/session-keepalive";
 import { BrandLink } from "@/components/brand";
@@ -44,6 +44,7 @@ import {
   showBrowserNotification,
   trackNewMessages,
 } from "@/components/inbox/notification-sound";
+import { isPushMarkedOn } from "@/components/inbox/push-client";
 import { hasSeparateEmail, parseSenderDisplay } from "@/components/inbox/sender-utils";
 import { Button, buttonClass } from "@/components/ui/button";
 import { ApiError, apiFetch, errorMessage, formatRelative } from "@/components/ui/client-utils";
@@ -74,6 +75,7 @@ export function InboxWorkspace({
   initialInboxId,
   initialPage = null,
   mailDomain,
+  pushPublicKey = null,
   isOwner = false,
   maxInboxesPerAccount,
   maxActiveInboxesGlobal,
@@ -88,6 +90,8 @@ export function InboxWorkspace({
   initialPage?: PaginatedMessages | null;
   /** Shown beside the name field; only member mode can create inboxes. */
   mailDomain?: string;
+  /** Set when the deployment supports background notifications. */
+  pushPublicKey?: string | null;
   /** Shows links to the owner panel; its routes enforce the role on the server. */
   isOwner?: boolean;
   maxInboxesPerAccount: number;
@@ -205,7 +209,8 @@ export function InboxWorkspace({
       if (preferences.sound) {
         playChime();
       }
-      if (preferences.browser) {
+      if (preferences.browser && !isPushMarkedOn()) {
+        // With background notifications on, the service worker already shows one.
         for (const message of arrived.slice(0, MAX_BROWSER_NOTIFICATIONS)) {
           const { sender, subject } = describe(message);
           void showBrowserNotification(sender, { body: subject, tag: message.id });
@@ -446,6 +451,37 @@ export function InboxWorkspace({
       return true;
     },
   });
+
+  // Sent by the service worker when a notification is clicked while the app is open.
+  useEffect(() => {
+    if (mode !== "member" || !("serviceWorker" in navigator)) {
+      return;
+    }
+    const onMessage = (event: MessageEvent<{ type?: string; url?: string }>) => {
+      const { type, url } = event.data ?? {};
+      if (type !== "pm-open-inbox" || typeof url !== "string") {
+        return;
+      }
+      const inboxId = url.slice(`${routeBase}/`.length);
+      if (inboxId === selectionRef.current.inboxId) {
+        if (narrow) {
+          closeMessage();
+        }
+        void fetchMessages(inboxId);
+      } else if (
+        selectionRef.current.messageId ||
+        !inboxesRef.current.some((item) => item.id === inboxId)
+      ) {
+        // An open email owns a history entry on phones, and an unknown inbox needs a fresh list.
+        window.location.assign(url);
+      } else {
+        window.history.pushState(null, "", url);
+        setSelectedInboxId(inboxId);
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [closeMessage, fetchMessages, mode, narrow, routeBase]);
 
   const readerRef = useRef<HTMLDivElement>(null);
   const backButtonRef = useRef<HTMLButtonElement>(null);
@@ -900,7 +936,7 @@ export function InboxWorkspace({
                 </Link>
               ) : null}
               <ThemeToggle />
-              <form action={signOutAction}>
+              <SignOutForm>
                 <button
                   type="submit"
                   aria-label="Sign out"
@@ -909,7 +945,7 @@ export function InboxWorkspace({
                 >
                   <LogOut aria-hidden="true" className="h-4 w-4" />
                 </button>
-              </form>
+              </SignOutForm>
             </div>
           ) : null}
         </div>
@@ -976,7 +1012,7 @@ export function InboxWorkspace({
                   </Button>
                 )
               ) : null}
-              {isMember ? <AlertsButton /> : null}
+              {isMember ? <AlertsButton pushPublicKey={pushPublicKey} /> : null}
             </div>
           </div>
         ) : null}

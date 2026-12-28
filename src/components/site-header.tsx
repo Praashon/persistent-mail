@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { LogOut } from "lucide-react";
 import type { SessionUser } from "@/lib/auth/session";
-import { signOutAction } from "@/components/auth/actions";
 import { SessionKeepalive } from "@/components/auth/session-keepalive";
+import { SignOutForm } from "@/components/auth/sign-out-form";
 import { BrandLink } from "@/components/brand";
 import { buttonClass } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -53,12 +53,12 @@ export function SiteHeader({
           ) : null}
           <ThemeToggle />
           {signedIn ? (
-            <form action={signOutAction}>
+            <SignOutForm>
               <button type="submit" className={buttonClass("tonal", "sm")}>
                 <LogOut aria-hidden="true" className="h-3.5 w-3.5" />
                 <span className="sr-only sm:not-sr-only">Sign out</span>
               </button>
-            </form>
+            </SignOutForm>
           ) : (
             <Link href="/sign-in" className={`${navLink} hidden sm:inline`}>
               Sign in

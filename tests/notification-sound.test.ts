@@ -73,7 +73,7 @@ describe("showBrowserNotification", () => {
     const create = vi.fn();
     vi.stubGlobal("Notification", Object.assign(create, { permission: "granted" }));
     await showBrowserNotification("Sender", details);
-    expect(create).toHaveBeenCalledExactlyOnceWith("Sender", { ...details, icon: "/icon.svg" });
+    expect(create).toHaveBeenCalledExactlyOnceWith("Sender", { ...details, icon: "/icon-192.png" });
   });
 
   it("falls back to the service worker when the constructor is refused (Chrome on Android)", async () => {
@@ -88,7 +88,7 @@ describe("showBrowserNotification", () => {
     });
     await showBrowserNotification("Sender", details);
     expect(register).toHaveBeenCalledWith("/notify-sw.js", { scope: "/inboxes" });
-    expect(showNotification).toHaveBeenCalledWith("Sender", { ...details, icon: "/icon.svg" });
+    expect(showNotification).toHaveBeenCalledWith("Sender", { ...details, icon: "/icon-192.png" });
   });
 
   it("does nothing without permission or support", async () => {

@@ -7,6 +7,7 @@ import { RATE_LIMIT_PRESETS, consumeRateLimit } from "@/lib/security/rate-limit"
 import {
   deletePushSubscriptions,
   getPushConfig,
+  listPushDevices,
   pushEndpointSchema,
   pushSubscriptionSchema,
   savePushSubscription,
@@ -34,6 +35,17 @@ async function readBody<T extends z.ZodTypeAny>(req: Request, schema: T): Promis
     throw new AppError(400, "VALIDATION_ERROR", "The push subscription is not valid.");
   }
   return parsed.data;
+}
+
+/** Lists the account's devices without revealing their push addresses. */
+export async function GET(): Promise<Response> {
+  try {
+    const user = await requireActiveUser();
+    const devices = await listPushDevices(getDb(), user.id);
+    return Response.json({ devices }, { status: 200, headers: noStore });
+  } catch (error) {
+    return jsonErrorResponse(error);
+  }
 }
 
 /** Registers this device, or updates it. */

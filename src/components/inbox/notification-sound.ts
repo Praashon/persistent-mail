@@ -97,7 +97,7 @@ export async function showBrowserNotification(
   if (typeof Notification === "undefined" || Notification.permission !== "granted") {
     return;
   }
-  const details = { ...options, icon: "/icon.svg" };
+  const details = { ...options, icon: "/icon-192.png" };
   try {
     const notification = new Notification(title, details);
     notification.onclick = () => {

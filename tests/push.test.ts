@@ -2,8 +2,13 @@ import { randomUUID } from "node:crypto";
 import { signWebhookRequest } from "@persistent-mail/shared";
 import { after } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DELETE as pushDelete, POST as pushPost } from "@/app/api/push-subscriptions/route";
+import {
+  DELETE as pushDelete,
+  GET as pushGet,
+  POST as pushPost,
+} from "@/app/api/push-subscriptions/route";
 import { POST as webhookPost } from "@/app/api/webhooks/email/route";
+import { hashEndpoint } from "@/components/inbox/push-client";
 import { setSessionProviderForTests } from "@/lib/auth/session";
 import { type DbClient, createPGliteDbClient, setDbForTests } from "@/lib/db/client";
 import { runMigrations } from "@/lib/db/migrate";
@@ -361,8 +366,21 @@ describe("push delivery and API", () => {
       expect(await devices()).toEqual([]);
     });
 
+    it("lists devices by a hash the browser can match, never by address", async () => {
+      await savePushSubscription(db, ownerId, subscriptionFor("a", true));
+      await savePushSubscription(db, memberId, subscriptionFor("not-mine"));
+      const response = await pushGet();
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      const text = await response.text();
+      expect(JSON.parse(text)).toEqual({
+        devices: [{ id: await hashEndpoint(endpointFor("a")), hideDetails: true }],
+      });
+      expect(text).not.toMatch(/fcm|BBBB/);
+    });
+
     it("requires an active session", async () => {
       signIn(null);
+      expect((await pushGet()).status).toBe(401);
       expect((await pushPost(request(subscriptionFor("a")))).status).toBe(401);
       expect((await pushDelete(request({ all: true }))).status).toBe(401);
       signIn(ownerId, "disabled");

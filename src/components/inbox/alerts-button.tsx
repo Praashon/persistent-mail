@@ -9,7 +9,18 @@ import {
   saveAlertPreferences,
   showBrowserNotification,
 } from "@/components/inbox/notification-sound";
+import {
+  type PushStatus,
+  checkPush,
+  isPushMarkedOn,
+  isPushSupported,
+  setPushHideDetails,
+  turnOffPush,
+  turnOffPushEverywhere,
+  turnOnPush,
+} from "@/components/inbox/push-client";
 import { Button, buttonClass } from "@/components/ui/button";
+import { errorMessage } from "@/components/ui/client-utils";
 import { Modal } from "@/components/ui/modal";
 
 function Switch({
@@ -59,19 +70,42 @@ function Switch({
   );
 }
 
-/** Opens the settings for the new-mail chime and browser notifications. */
-export function AlertsButton() {
+const PUSH_OFF: PushStatus = { on: false, hideDetails: false, deviceCount: 0 };
+
+/** Opens the settings for the new-mail chime and notifications. */
+export function AlertsButton({ pushPublicKey }: { pushPublicKey: string | null }) {
   const [open, setOpen] = useState(false);
   const [preferences, setPreferences] = useState<AlertPreferences>({
     sound: false,
     browser: false,
   });
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
+  const [push, setPush] = useState<PushStatus>(PUSH_OFF);
+  const [pushSupported, setPushSupported] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pushAvailable = pushPublicKey !== null && pushSupported;
 
   useEffect(() => {
     setPreferences(readAlertPreferences());
     setPermission(typeof Notification === "undefined" ? "unsupported" : Notification.permission);
+    setPushSupported(isPushSupported());
+    setError(null);
   }, [open]);
+
+  // The server knows about devices turned off elsewhere. Without push here, ask only when opened.
+  useEffect(() => {
+    if (!pushPublicKey || !isPushSupported() || (!open && !isPushMarkedOn())) {
+      return;
+    }
+    let current = true;
+    checkPush()
+      .then((status) => current && setPush(status))
+      .catch(() => current && open && setError("Could not check background notifications."));
+    return () => {
+      current = false;
+    };
+  }, [open, pushPublicKey]);
 
   const update = (next: AlertPreferences) => {
     setPreferences(next);
@@ -99,8 +133,27 @@ export function AlertsButton() {
     }
   };
 
-  const browserOn = preferences.browser && permission === "granted";
-  const anyOn = preferences.sound || browserOn;
+  const changePush = async (change: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await change();
+    } catch (reason) {
+      setError(errorMessage(reason, "This browser could not change background notifications."));
+    }
+    try {
+      setPush(await checkPush());
+    } catch {
+      setError((previous) => previous ?? "Could not check background notifications.");
+    }
+    setPermission(Notification.permission);
+    setBusy(false);
+  };
+
+  const blocked = permission === "denied";
+  const blockedText = "Blocked. Allow notifications for this site in your browser settings.";
+  const browserOn = preferences.browser && permission === "granted" && !push.on;
+  const anyOn = preferences.sound || browserOn || push.on;
   const Icon = anyOn ? Bell : BellOff;
 
   return (
@@ -128,7 +181,7 @@ export function AlertsButton() {
                 if (preferences.sound) {
                   playChime();
                 }
-                if (browserOn) {
+                if (browserOn || push.on) {
                   void showBrowserNotification("Persistent Mail", {
                     body: "Test alert. New mail will look like this.",
                     tag: "pm-test",
@@ -145,10 +198,37 @@ export function AlertsButton() {
         }
       >
         <p className="mb-4">
-          Alerts happen when Refresh or Wait for mail finds new email. Nothing is checked in the
-          background.
+          {pushAvailable
+            ? "Background notifications arrive even when the app is closed. The other alerts work while you check for mail here, with Refresh or Wait for mail."
+            : "Alerts happen when Refresh or Wait for mail finds new email. Nothing is checked in the background."}
         </p>
         <div className="flex flex-col gap-2">
+          {pushAvailable ? (
+            <>
+              <Switch
+                label="Background notifications"
+                description={
+                  blocked && !push.on ? blockedText : "Notify this device as soon as mail arrives."
+                }
+                checked={push.on}
+                disabled={busy || (blocked && !push.on)}
+                onChange={(on) =>
+                  void changePush(() =>
+                    on ? turnOnPush(pushPublicKey, push.hideDetails) : turnOffPush(),
+                  )
+                }
+              />
+              {push.on ? (
+                <Switch
+                  label="Hide details"
+                  description="Show only “New email”, without the sender or subject."
+                  checked={push.hideDetails}
+                  disabled={busy}
+                  onChange={(hide) => void changePush(() => setPushHideDetails(hide))}
+                />
+              ) : null}
+            </>
+          ) : null}
           <Switch
             label="Sound"
             description="Play a short chime."
@@ -158,17 +238,40 @@ export function AlertsButton() {
           <Switch
             label="Browser notifications"
             description={
-              permission === "unsupported"
-                ? "Not supported by this browser."
-                : permission === "denied"
-                  ? "Blocked. Allow notifications for this site in your browser settings."
-                  : "Show the sender and subject, even over other windows."
+              push.on
+                ? "Not needed while background notifications are on."
+                : permission === "unsupported"
+                  ? "Not supported by this browser."
+                  : blocked
+                    ? blockedText
+                    : "Show the sender and subject, even over other windows."
             }
             checked={browserOn}
-            disabled={permission === "unsupported" || permission === "denied"}
+            disabled={push.on || permission === "unsupported" || blocked}
             onChange={(next) => void changeBrowser(next)}
           />
         </div>
+        {error ? (
+          <p role="alert" className="mt-3 font-medium text-error">
+            {error}
+          </p>
+        ) : null}
+        {pushAvailable && push.deviceCount > 0 ? (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+            <p className="text-[13px]">
+              Background notifications are on for {push.deviceCount}{" "}
+              {push.deviceCount === 1 ? "device" : "devices"}.
+            </p>
+            <Button
+              variant="dangerSoft"
+              size="sm"
+              disabled={busy}
+              onClick={() => void changePush(turnOffPushEverywhere)}
+            >
+              Turn off on all devices
+            </Button>
+          </div>
+        ) : null}
       </Modal>
     </>
   );

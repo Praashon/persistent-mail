@@ -57,14 +57,17 @@ in the entry's state, never in the URL. A reload shows the list.
 The bell beside Wait for mail turns on a chime (synthesized, no audio file) and browser notifications. Choices
 are kept in `localStorage` (`pm-notify-sound`, `pm-notify-browser`). Alerts fire only when Refresh or Wait
 for mail finds new messages, never on page load, on an inbox switch, or in the owner panel.
-`public/notify-sw.js` exists because Chrome on Android refuses notifications created by a page. It
-handles notification clicks only and has no fetch handler.
+Chrome on Android refuses notifications created by a page, so those go through `public/notify-sw.js`,
+which has no fetch handler. With background push on, the page leaves notifications to the service worker.
 
-## Background push (server side only so far)
+## Background push and the installable app
 
 `src/lib/services/push.ts` stores devices and sends notifications. The webhook schedules it with
-`after()` once a message is stored. `POST` and `DELETE /api/push-subscriptions` register and remove
-devices. Nothing in the interface uses it yet. To turn it on: apply
+`after()` once a message is stored. `GET`, `POST`, and `DELETE /api/push-subscriptions` list,
+register, and remove devices. The alerts window (`alerts-button.tsx`, `push-client.ts`) turns push on per
+device, hides details, or turns it off everywhere. `sign-out-form.tsx` turns it off before signing out.
+`public/notify-sw.js` shows notifications and opens the inbox; `src/app/manifest.ts` makes the app
+installable. Without the keys, the switch is not shown. To turn it on: apply
 `db/migrations/0002_push_subscriptions.sql`, then set the three `VAPID_*` variables.
 
 ## Performance

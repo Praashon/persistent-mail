@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getDb } from "@/lib/db/client";
 import { getEnv } from "@/lib/env";
 import { getInboxMessages, listUserInboxes } from "@/lib/services/inboxes";
+import { getPushConfig } from "@/lib/services/push";
 import { guardMember } from "@/components/auth/guards";
 import { InboxWorkspace } from "@/components/inbox/inbox-workspace";
 import { SiteHeader } from "@/components/site-header";
@@ -54,6 +55,7 @@ export default async function InboxDetailPage({ params }: { params: Promise<{ id
       initialPage={initialPage}
       isOwner={guard.user.role === "owner"}
       mailDomain={env.MAIL_DOMAIN}
+      pushPublicKey={getPushConfig(env)?.publicKey ?? null}
       maxInboxesPerAccount={env.MAX_INBOXES_PER_ACCOUNT}
       maxActiveInboxesGlobal={env.MAX_ACTIVE_INBOXES_GLOBAL}
       maxMessagesPerInbox={env.MAX_MESSAGES_PER_INBOX}
