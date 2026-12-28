@@ -60,6 +60,13 @@ for mail finds new messages, never on page load, on an inbox switch, or in the o
 `public/notify-sw.js` exists because Chrome on Android refuses notifications created by a page. It
 handles notification clicks only and has no fetch handler.
 
+## Background push (server side only so far)
+
+`src/lib/services/push.ts` stores devices and sends notifications. The webhook schedules it with
+`after()` once a message is stored. `POST` and `DELETE /api/push-subscriptions` register and remove
+devices. Nothing in the interface uses it yet. To turn it on: apply
+`db/migrations/0002_push_subscriptions.sql`, then set the three `VAPID_*` variables.
+
 ## Performance
 
 - `vercel.json` pins functions to Singapore (`sin1`), next to the Neon database.

@@ -28,6 +28,16 @@ export const RATE_LIMIT_PRESETS = {
     limit: 10,
     windowSeconds: 60,
   },
+  push_subscribe: {
+    scope: "push_subscribe",
+    limit: 30,
+    windowSeconds: 3_600,
+  },
+  push_send: {
+    scope: "push_send",
+    limit: 20,
+    windowSeconds: 600,
+  },
   owner_mutation: {
     scope: "owner_mutation",
     limit: 60,

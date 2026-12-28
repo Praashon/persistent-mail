@@ -110,6 +110,8 @@ Vercel with distinct values for **Preview** and **Production**:
 - [ ] `MAX_STORED_BODY_BYTES` (default `65536`)
 - [ ] `CRON_SECRET` (random secret with **at least 16 alphanumeric characters**, e.g.,
       `openssl rand -hex 24`)
+- [ ] Optional, for background push: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (sensitive), and
+      `VAPID_SUBJECT` (the app's `https://` URL). Apply `0002_push_subscriptions.sql` first.
 - [ ] Optional overrides (confirm defaults or set explicitly):
   - `MAX_ACTIVE_INBOXES_GLOBAL` (default `30`)
   - `DB_QUOTA_BYTES` (default `1000000000`)

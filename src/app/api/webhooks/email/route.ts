@@ -1,7 +1,12 @@
 import { getDb } from "@/lib/db/client";
 import { getEnv } from "@/lib/env";
 import { jsonErrorResponse } from "@/lib/http/errors";
-import { processInboundEmailWebhook } from "@/lib/services/inbound-email";
+import {
+  type InboundWebhookResult,
+  processInboundEmailWebhook,
+} from "@/lib/services/inbound-email";
+import { getPushConfig, notifyNewMessage } from "@/lib/services/push";
+import { after } from "next/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,12 +30,25 @@ function methodNotAllowed(): Response {
   );
 }
 
+/** Runs after the response is sent. The message is stored by now, so nothing here may fail it. */
+function schedulePush(message: InboundWebhookResult): void {
+  try {
+    const config = getPushConfig(getEnv());
+    if (config) {
+      after(() => notifyNewMessage(getDb(), config, message));
+    }
+  } catch {
+    console.warn(JSON.stringify({ event: "push_not_scheduled" }));
+  }
+}
+
 export async function POST(request: Request): Promise<Response> {
   try {
     const result = await processInboundEmailWebhook(request, {
       db: getDb(),
       env: getEnv(),
     });
+    schedulePush(result);
     return Response.json(
       {
         ok: true,

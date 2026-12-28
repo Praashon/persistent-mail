@@ -110,7 +110,13 @@ Reserved names such as `hi` rely on their own Cloudflare routing rules, which ta
 - Offer JSON and Markdown export, plus per-message and per-inbox deletion. Explain that deleted addresses are not reused.
 - Offer "Clear messages" on an active inbox: after confirmation it permanently deletes every message in it, while the address stays active and keeps receiving mail. The owner-panel version is audit-logged.
 - Provide manual refresh and an opt-in burst mode polling every 5 seconds for at most 90 seconds, then stop automatically.
-- When either finds mail that arrived since the previous check, show an in-app message and, if the user has turned them on, play a chime and show a browser notification with the sender and subject. Both are off by default. There is no push service and no background checking.
+- When either finds mail that arrived since the previous check, show an in-app message and, if the user has turned them on, play a chime and show a browser notification with the sender and subject. Both are off by default.
+- **Background push (owner decision, 2026-12-28).** A device can opt in to Web Push notifications for new mail, which arrive even when the app is closed. There is still no background polling: storing a message triggers the push.
+  - The push is sent with Next.js `after()`, once the message is committed and the webhook has answered. A slow, failed, or unschedulable push must never delay, fail, or repeat mail ingestion. Missing or invalid push keys only turn push off.
+  - Each device gets one attempt with a 5-second deadline and no retry. A `404` or `410` removes the device. At most 10 devices per account and 20 pushes per 10 minutes; mail beyond that is stored without a notification.
+  - Notifications show the sender and subject. A per-device "hide details" setting, off at first, replaces them with "New email" before anything leaves the server.
+  - The server sends only to known push services over HTTPS: `fcm.googleapis.com`, `*.push.services.mozilla.com`, `*.push.apple.com`, and `*.notify.windows.com`. Log counts only, never senders, subjects, or device addresses.
+  - Signing out turns push off on that device.
 - Warn at 90 messages that the next incoming message will evict the oldest. Automatic eviction still occurs when the 101st message arrives, whether or not the user is online.
 
 ## 5. Database contract
@@ -128,12 +134,13 @@ The invite tables stay in the schema so personal mode needs no migration; nothin
 - `messages`: UUID, inbox FK, received timestamp, sender, subject, normalized headers/authentication summary, text body, sanitized HTML, attachment metadata, OTP/link candidates. Index `(inbox_id, received_at DESC, id DESC)`.
 - `webhook_nonces`: nonce primary key, timestamp/expiry, consumed timestamp. Prune expired rows opportunistically during webhook requests; messages themselves have no TTL.
 - `rate_limits`: scope, HMAC-hashed client identifier or account ID, fixed-window start, count, expiry. Enforce limits with atomic upserts; do not store raw IP addresses.
+- `push_subscriptions`: UUID, user FK (deleted with the user), unique HTTPS endpoint, `p256dh` and `auth` keys, `hide_details`, created/updated timestamps. Treat endpoints as private.
 - `audit_events`: UUID, actor, action, target type/ID, timestamp, bounded metadata. Exclude message bodies, access tokens, invite codes, and secrets; retain audit events for 90 days.
 - `service_state`: one locked singleton row used to enforce global account and inbox caps atomically.
 
 Normalize address local parts to lowercase before insert and lookup. Enforce uniqueness in Postgres rather than relying on random probability; retry a random-address collision at most five times, then return a safe temporary error. Lock the singleton service-state row and owner row when creating accounts/inboxes so global and per-account caps remain correct under concurrency. Lock the inbox row before inserting and trimming messages so concurrent deliveries cannot exceed the retention cap.
 
-Use these initial fixed-window limits: at most 30 inbox creation attempts per account per hour (with the 30-active-inbox cap still enforced); at most 10 exports per account per minute; at most 60 owner-panel mutations per minute. Expire rate-limit buckets after 48 hours and clean them in the daily housekeeping job.
+Use these initial fixed-window limits: at most 30 inbox creation attempts per account per hour (with the 30-active-inbox cap still enforced); at most 10 exports per account per minute; at most 30 push registrations per account per hour; at most 20 push notifications per account per 10 minutes; at most 60 owner-panel mutations per minute. Expire rate-limit buckets after 48 hours and clean them in the daily housekeeping job.
 
 ## 6. Storage and provider limits
 
@@ -169,6 +176,7 @@ Required checks before calling implementation complete:
 - Concurrent creation never issues duplicate addresses; deleted addresses cannot be reissued; account and inbox caps are enforced under concurrency.
 - Custom names are validated and normalized; reserved, active, and previously deleted names are rejected; an omitted name produces a random address.
 - Only the configured owner can sign in; every other Google account is rejected, including any user row left over from invite mode. Owner access produces audit events.
+- A push that fails, times out, or cannot be scheduled leaves the webhook response and the stored message unchanged. Endpoints outside the push allowlist and malformed keys are rejected with 400.
 - `/api/invite-requests` and `/api/invites/redeem` return 404.
 - The session lasts `SESSION_MAX_AGE_DAYS` and renews while the app is in use. A temporary database failure during renewal does not sign the owner out.
 - At 100 messages, insertion of the 101st keeps exactly the newest 100. Export, delete, clear, and warning-at-90 behavior work. Clearing keeps the inbox active and never touches another inbox.
@@ -193,6 +201,7 @@ Document these variables in `.env.example` with placeholder values only:
 - `EMAIL_WEBHOOK_SECRET`
 - `SESSION_MAX_AGE_DAYS` (default 180, allowed 1–365)
 - `TURNSTILE_SECRET_KEY` and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (optional; unused in personal mode)
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` (optional; all three are needed for background push)
 - `MAX_ACCOUNTS` (default 1)
 - `MAX_INBOXES_PER_ACCOUNT` (default 30)
 - `MAX_ACTIVE_INBOXES_GLOBAL` (default 30)
