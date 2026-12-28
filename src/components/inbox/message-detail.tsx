@@ -374,7 +374,7 @@ export function MessageDetailPane({
         {/* Tab content */}
         {tab === "html" ? (
           message.sanitizedHtml.trim().length > 0 ? (
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 lg:flex-1">
               <p className="text-[12px] text-ink-muted">
                 Rendered inside a locked sandbox (
                 <code className="font-mono">sandbox=&quot;&quot;</code>
@@ -388,7 +388,7 @@ export function MessageDetailPane({
                 srcDoc={srcDoc}
                 referrerPolicy="no-referrer"
                 title="Sanitized email preview"
-                className="min-h-[420px] w-full flex-1 rounded-xl border bg-surface-lowest"
+                className="min-h-[420px] w-full flex-1 rounded-xl border bg-surface-lowest lg:min-h-[max(420px,70dvh)]"
               />
             </div>
           ) : (
