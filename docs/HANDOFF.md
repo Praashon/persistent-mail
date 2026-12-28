@@ -39,6 +39,19 @@ Last updated: 2026-12-28. Status: **deployed and live-verified**.
 - Active and deleted names both return `409 ADDRESS_ALREADY_TAKEN`; deleted names are never reused.
 - The repository's Email Worker and webhook already accept these names.
 
+## Performance
+
+- `vercel.json` pins functions to Singapore (`sin1`), next to the Neon database.
+- A request reads the `users` row once, in `getOptionalSession()`. The Auth.js `jwt` callback queries
+  only on sign-in or an explicit update, so access decisions must keep using `getOptionalSession()`.
+- Member reads and message deletes run without a transaction: one query for a message or a delete, and
+  two parallel queries for a message list. Each checks ownership itself. Owner routes keep their
+  transaction and audit entry.
+- Inbox pages render the first page of messages on the server.
+- The inbox keeps up to 50 opened messages in memory, cancels outdated requests, and removes a deleted
+  message at once, restoring it if the server refuses. Owner reads are never cached, so each one is
+  audit-logged.
+
 ## Verified on 2026-12-28
 
 - Lint, format check, type-check, app tests, worker tests, and production build pass.

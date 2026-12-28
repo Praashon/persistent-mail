@@ -825,42 +825,53 @@ export async function getInboxMessages(params: {
 
   const decodedCursor = params.cursor ? decodeCursor(params.cursor) : null;
 
-  return params.db.withTransaction(async (tx) => {
-    const inbox = await loadAccessibleInbox(tx, params.env, {
+  const loadInbox = (queryable: DbQueryable) =>
+    loadAccessibleInbox(queryable, params.env, {
       inboxId: validInboxId,
       actorUserId: validActorUserId,
       asOwner: params.asOwner,
       includeMessageCount: true,
     });
 
-    const result = await tx.query<MessageSummaryRow>(
+  // Checks ownership itself, so it is safe to run alongside loadInbox instead of after it.
+  const loadRows = (queryable: DbQueryable) =>
+    queryable.query<MessageSummaryRow>(
       `
         SELECT
-          id,
-          inbox_id,
-          received_at,
-          to_char(received_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS received_at_cursor,
-          envelope_from,
-          sender,
-          subject,
-          body_truncated,
-          raw_size_bytes,
-          auth_summary_json,
-          (octet_length(sanitized_html) > 0) AS has_html,
-          CASE WHEN jsonb_typeof(attachments_json) = 'array' THEN jsonb_array_length(attachments_json) ELSE 0 END AS attachment_count,
-          CASE WHEN jsonb_typeof(extracted_candidates_json->'otps') = 'array' THEN jsonb_array_length(extracted_candidates_json->'otps') ELSE 0 END AS otp_count,
-          CASE WHEN jsonb_typeof(extracted_candidates_json->'links') = 'array' THEN jsonb_array_length(extracted_candidates_json->'links') ELSE 0 END AS link_count
-        FROM messages
-        WHERE inbox_id = $1
-          AND ($2::timestamptz IS NULL OR (received_at, id) < ($2::timestamptz, $3::uuid))
-        ORDER BY received_at DESC, id DESC
+          m.id,
+          m.inbox_id,
+          m.received_at,
+          to_char(m.received_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS received_at_cursor,
+          m.envelope_from,
+          m.sender,
+          m.subject,
+          m.body_truncated,
+          m.raw_size_bytes,
+          m.auth_summary_json,
+          (octet_length(m.sanitized_html) > 0) AS has_html,
+          CASE WHEN jsonb_typeof(m.attachments_json) = 'array' THEN jsonb_array_length(m.attachments_json) ELSE 0 END AS attachment_count,
+          CASE WHEN jsonb_typeof(m.extracted_candidates_json->'otps') = 'array' THEN jsonb_array_length(m.extracted_candidates_json->'otps') ELSE 0 END AS otp_count,
+          CASE WHEN jsonb_typeof(m.extracted_candidates_json->'links') = 'array' THEN jsonb_array_length(m.extracted_candidates_json->'links') ELSE 0 END AS link_count
+        FROM messages m
+        JOIN inboxes i ON i.id = m.inbox_id
+        WHERE m.inbox_id = $1
+          AND ($5::uuid IS NULL OR (i.user_id = $5::uuid AND i.status = 'active'))
+          AND ($2::timestamptz IS NULL OR (m.received_at, m.id) < ($2::timestamptz, $3::uuid))
+        ORDER BY m.received_at DESC, m.id DESC
         LIMIT $4
       `,
-      [validInboxId, decodedCursor?.receivedAt ?? null, decodedCursor?.id ?? null, limit + 1],
+      [
+        validInboxId,
+        decodedCursor?.receivedAt ?? null,
+        decodedCursor?.id ?? null,
+        limit + 1,
+        params.asOwner ? null : validActorUserId,
+      ],
     );
 
-    const hasMore = result.rows.length > limit;
-    const pageRows = hasMore ? result.rows.slice(0, limit) : result.rows;
+  const toPage = (inbox: InboxSummary, rows: MessageSummaryRow[]): PaginatedMessages => {
+    const hasMore = rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
     const lastRow = pageRows[pageRows.length - 1];
     const nextCursor =
       hasMore && lastRow
@@ -886,20 +897,6 @@ export async function getInboxMessages(params: {
       authSummary: normalizeAuthSummary(row.auth_summary_json),
     }));
 
-    if (params.asOwner) {
-      await recordAuditEvent(tx, {
-        actorUserId: validActorUserId,
-        action: "owner.inbox_viewed",
-        targetType: "inbox",
-        targetId: inbox.id,
-        metadata: {
-          ownerUserId: inbox.userId,
-          returnedCount: messages.length,
-          hasCursor: Boolean(decodedCursor),
-        },
-      });
-    }
-
     return {
       inbox,
       messages,
@@ -908,8 +905,47 @@ export async function getInboxMessages(params: {
       maxMessages: inbox.maxMessages,
       evictionWarning: inbox.evictionWarning,
     };
+  };
+
+  if (!params.asOwner) {
+    const [inbox, result] = await Promise.all([loadInbox(params.db), loadRows(params.db)]);
+    return toPage(inbox, result.rows);
+  }
+
+  return params.db.withTransaction(async (tx) => {
+    const inbox = await loadInbox(tx);
+    const page = toPage(inbox, (await loadRows(tx)).rows);
+    await recordAuditEvent(tx, {
+      actorUserId: validActorUserId,
+      action: "owner.inbox_viewed",
+      targetType: "inbox",
+      targetId: inbox.id,
+      metadata: {
+        ownerUserId: inbox.userId,
+        returnedCount: page.messages.length,
+        hasCursor: Boolean(decodedCursor),
+      },
+    });
+    return page;
   });
 }
+
+const MESSAGE_DETAIL_COLUMNS = `
+  m.id,
+  m.inbox_id,
+  m.received_at,
+  m.envelope_from,
+  m.sender,
+  m.subject,
+  m.headers_json,
+  m.auth_summary_json,
+  m.text_body,
+  m.sanitized_html,
+  m.body_truncated,
+  m.attachments_json,
+  m.extracted_candidates_json,
+  m.raw_size_bytes
+`;
 
 export async function getMessageDetail(params: {
   db: DbClient;
@@ -923,33 +959,36 @@ export async function getMessageDetail(params: {
   const validMessageId = assertValidUuid(params.messageId, "message");
   const validActorUserId = assertValidUuid(params.actorUserId, "user");
 
+  if (!params.asOwner) {
+    const result = await params.db.query<MessageDetailRow>(
+      `
+        SELECT ${MESSAGE_DETAIL_COLUMNS}
+        FROM messages m
+        JOIN inboxes i ON i.id = m.inbox_id
+        WHERE m.id = $1 AND m.inbox_id = $2 AND i.user_id = $3 AND i.status = 'active'
+      `,
+      [validMessageId, validInboxId, validActorUserId],
+    );
+    const row = result.rows[0];
+    if (!row) {
+      throw new AppError(404, "MESSAGE_NOT_FOUND", "Message not found.");
+    }
+    return mapMessageDetailRow(row);
+  }
+
   return params.db.withTransaction(async (tx) => {
     const inbox = await loadAccessibleInbox(tx, params.env, {
       inboxId: validInboxId,
       actorUserId: validActorUserId,
-      asOwner: params.asOwner,
+      asOwner: true,
       includeMessageCount: false,
     });
 
     const result = await tx.query<MessageDetailRow>(
       `
-        SELECT
-          id,
-          inbox_id,
-          received_at,
-          envelope_from,
-          sender,
-          subject,
-          headers_json,
-          auth_summary_json,
-          text_body,
-          sanitized_html,
-          body_truncated,
-          attachments_json,
-          extracted_candidates_json,
-          raw_size_bytes
-        FROM messages
-        WHERE id = $1 AND inbox_id = $2
+        SELECT ${MESSAGE_DETAIL_COLUMNS}
+        FROM messages m
+        WHERE m.id = $1 AND m.inbox_id = $2
       `,
       [validMessageId, validInboxId],
     );
@@ -959,18 +998,16 @@ export async function getMessageDetail(params: {
       throw new AppError(404, "MESSAGE_NOT_FOUND", "Message not found.");
     }
 
-    if (params.asOwner) {
-      await recordAuditEvent(tx, {
-        actorUserId: validActorUserId,
-        action: "owner.message_read",
-        targetType: "message",
-        targetId: row.id,
-        metadata: {
-          inboxId: inbox.id,
-          ownerUserId: inbox.userId,
-        },
-      });
-    }
+    await recordAuditEvent(tx, {
+      actorUserId: validActorUserId,
+      action: "owner.message_read",
+      targetType: "message",
+      targetId: row.id,
+      metadata: {
+        inboxId: inbox.id,
+        ownerUserId: inbox.userId,
+      },
+    });
 
     return mapMessageDetailRow(row);
   });
@@ -988,16 +1025,33 @@ export async function deleteMessage(params: {
   const validMessageId = assertValidUuid(params.messageId, "message");
   const validActorUserId = assertValidUuid(params.actorUserId, "user");
 
+  if (!params.asOwner) {
+    const deleted = await params.db.query<{ id: string }>(
+      `
+        DELETE FROM messages m
+        USING inboxes i
+        WHERE m.id = $1
+          AND m.inbox_id = $2
+          AND i.id = m.inbox_id
+          AND i.user_id = $3
+          AND i.status = 'active'
+        RETURNING m.id
+      `,
+      [validMessageId, validInboxId, validActorUserId],
+    );
+    if (deleted.rows.length === 0) {
+      throw new AppError(404, "MESSAGE_NOT_FOUND", "Message not found.");
+    }
+    return { deleted: true, id: validMessageId, inboxId: validInboxId };
+  }
+
   return params.db.withTransaction(async (tx) => {
     const inboxResult = await tx.query<{ id: string; user_id: string; status: string }>(
       "SELECT id, user_id, status FROM inboxes WHERE id = $1 FOR UPDATE",
       [validInboxId],
     );
     const inboxRow = inboxResult.rows[0];
-    if (
-      !inboxRow ||
-      (!params.asOwner && (inboxRow.user_id !== validActorUserId || inboxRow.status !== "active"))
-    ) {
+    if (!inboxRow) {
       throw new AppError(404, "INBOX_NOT_FOUND", "Inbox not found.");
     }
 
@@ -1009,18 +1063,16 @@ export async function deleteMessage(params: {
       throw new AppError(404, "MESSAGE_NOT_FOUND", "Message not found.");
     }
 
-    if (params.asOwner) {
-      await recordAuditEvent(tx, {
-        actorUserId: validActorUserId,
-        action: "owner.message_deleted",
-        targetType: "message",
-        targetId: validMessageId,
-        metadata: {
-          inboxId: validInboxId,
-          ownerUserId: inboxRow.user_id,
-        },
-      });
-    }
+    await recordAuditEvent(tx, {
+      actorUserId: validActorUserId,
+      action: "owner.message_deleted",
+      targetType: "message",
+      targetId: validMessageId,
+      metadata: {
+        inboxId: validInboxId,
+        ownerUserId: inboxRow.user_id,
+      },
+    });
 
     return {
       deleted: true,

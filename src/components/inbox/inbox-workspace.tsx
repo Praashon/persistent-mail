@@ -25,9 +25,10 @@ import { signOutAction } from "@/components/auth/actions";
 import { SessionKeepalive } from "@/components/auth/session-keepalive";
 import { BrandLink } from "@/components/brand";
 import { MessageDetailPane } from "@/components/inbox/message-detail";
+import { cacheMessage, restoreMessage } from "@/components/inbox/message-state";
 import { hasSeparateEmail, parseSenderDisplay } from "@/components/inbox/sender-utils";
 import { Button, buttonClass } from "@/components/ui/button";
-import { apiFetch, errorMessage, formatRelative } from "@/components/ui/client-utils";
+import { ApiError, apiFetch, errorMessage, formatRelative } from "@/components/ui/client-utils";
 import { copyText, CopyButton } from "@/components/ui/copy-button";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { Badge, Notice } from "@/components/ui/notice";
@@ -49,6 +50,7 @@ export function InboxWorkspace({
   mode,
   initialInboxes,
   initialInboxId,
+  initialPage = null,
   mailDomain,
   isOwner = false,
   maxInboxesPerAccount,
@@ -60,6 +62,8 @@ export function InboxWorkspace({
   mode: "member" | "owner";
   initialInboxes: InboxSummary[];
   initialInboxId?: string;
+  /** First page of the selected inbox, rendered by the server to avoid a request on load. */
+  initialPage?: PaginatedMessages | null;
   /** Shown beside the name field; only member mode can create inboxes. */
   mailDomain?: string;
   /** Shows links to the owner panel; its routes enforce the role on the server. */
@@ -79,10 +83,10 @@ export function InboxWorkspace({
   );
   const [viewMode, setViewMode] = useState<ViewMode>("minimal");
 
-  const [messages, setMessages] = useState<MessageSummary[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [evictionWarning, setEvictionWarning] = useState(false);
-  const [messageCount, setMessageCount] = useState(0);
+  const [messages, setMessages] = useState<MessageSummary[]>(initialPage?.messages ?? []);
+  const [nextCursor, setNextCursor] = useState<string | null>(initialPage?.nextCursor ?? null);
+  const [evictionWarning, setEvictionWarning] = useState(initialPage?.evictionWarning ?? false);
+  const [messageCount, setMessageCount] = useState(initialPage?.messageCount ?? 0);
   const [loadingList, setLoadingList] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
 
@@ -97,12 +101,27 @@ export function InboxWorkspace({
   const customNameRef = useRef<HTMLInputElement>(null);
   const [deletingInbox, setDeletingInbox] = useState(false);
   const [confirmDeleteInbox, setConfirmDeleteInbox] = useState(false);
-  const [deletingMessage, setDeletingMessage] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
 
   const [burstSecondsLeft, setBurstSecondsLeft] = useState(0);
   const burstPollRef = useRef<number | null>(null);
   const burstTickRef = useRef<number | null>(null);
+
+  const listRequestRef = useRef<AbortController | null>(null);
+  const detailRequestRef = useRef<AbortController | null>(null);
+  const loadedInboxIdRef = useRef<string | null>(initialPage?.inbox.id ?? null);
+  const messageCacheRef = useRef(new Map<string, MessageDetail>());
+  const deletedIdsRef = useRef(new Set<string>());
+
+  // Current selection, for requests that finish after the user has moved on.
+  const selectionRef = useRef({ inboxId: selectedInboxId, messageId: selectedMessageId });
+  useEffect(() => {
+    selectionRef.current = { inboxId: selectedInboxId, messageId: selectedMessageId };
+  }, [selectedInboxId, selectedMessageId]);
+
+  // Relative times depend on the reader's clock and locale, so the server leaves them blank.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
 
   const selectedInbox = inboxes.find((inbox) => inbox.id === selectedInboxId) ?? null;
 
@@ -143,6 +162,13 @@ export function InboxWorkspace({
 
   const fetchMessages = useCallback(
     async (inboxId: string, opts?: { cursor?: string; silent?: boolean }) => {
+      if (opts?.silent && listRequestRef.current) {
+        // A poll must not cancel a slower request that is still on its way.
+        return;
+      }
+      listRequestRef.current?.abort();
+      const request = new AbortController();
+      listRequestRef.current = request;
       if (opts?.cursor) {
         setLoadingMore(true);
       } else if (!opts?.silent) {
@@ -155,65 +181,106 @@ export function InboxWorkspace({
         const query = opts?.cursor
           ? `?limit=25&cursor=${encodeURIComponent(opts.cursor)}`
           : "?limit=25";
-        const page = await apiFetch<PaginatedMessages>(`${apiBase}/${inboxId}/messages${query}`);
+        const page = await apiFetch<PaginatedMessages>(`${apiBase}/${inboxId}/messages${query}`, {
+          signal: request.signal,
+        });
+        if (request.signal.aborted) {
+          return;
+        }
+        // A response sent before a delete finished can still list the deleted message.
+        const received = page.messages.filter((m) => !deletedIdsRef.current.has(m.id));
         setInboxes((prev) => prev.map((item) => (item.id === page.inbox.id ? page.inbox : item)));
         setMessageCount(page.messageCount);
         setEvictionWarning(page.evictionWarning);
         if (opts?.cursor) {
           setMessages((prev) => {
             const seen = new Set(prev.map((m) => m.id));
-            return [...prev, ...page.messages.filter((m) => !seen.has(m.id))];
+            return [...prev, ...received.filter((m) => !seen.has(m.id))];
           });
-          setNextCursor(page.nextCursor);
         } else {
-          setMessages(page.messages);
-          setNextCursor(page.nextCursor);
+          setMessages(received);
         }
+        setNextCursor(page.nextCursor);
       } catch (err) {
-        if (!opts?.silent) {
+        if (!request.signal.aborted && !opts?.silent) {
           setWorkspaceError(errorMessage(err, "Failed to load messages."));
         }
       } finally {
-        setLoadingList(false);
-        setLoadingMore(false);
+        if (listRequestRef.current === request) {
+          listRequestRef.current = null;
+          setLoadingList(false);
+          setLoadingMore(false);
+        }
       }
     },
     [apiBase],
   );
 
-  // Load messages when the selected inbox changes.
+  // Load messages when the selected inbox changes, unless the server already sent them.
   useEffect(() => {
-    stopBurst();
-    setSelectedMessageId(null);
-    setSelectedMessage(null);
-    setMessages([]);
-    setNextCursor(null);
-    if (!selectedInboxId) {
+    if (loadedInboxIdRef.current !== selectedInboxId) {
+      loadedInboxIdRef.current = selectedInboxId;
+      stopBurst();
+      setSelectedMessageId(null);
+      setSelectedMessage(null);
+      setLoadingDetail(false);
+      setMessages([]);
+      setNextCursor(null);
       setMessageCount(0);
       setEvictionWarning(false);
-      return;
+      setLoadingList(false);
+      setLoadingMore(false);
+      if (selectedInboxId) {
+        void fetchMessages(selectedInboxId);
+      }
     }
-    void fetchMessages(selectedInboxId);
+    return () => {
+      detailRequestRef.current?.abort();
+      if (listRequestRef.current) {
+        listRequestRef.current.abort();
+        listRequestRef.current = null;
+        loadedInboxIdRef.current = null;
+      }
+    };
   }, [fetchMessages, selectedInboxId, stopBurst]);
 
   const openMessage = useCallback(
     async (inboxId: string, messageId: string) => {
+      detailRequestRef.current?.abort();
       setSelectedMessageId(messageId);
-      setLoadingDetail(true);
       setWorkspaceError(null);
+      const cached = messageCacheRef.current.get(messageId);
+      if (cached) {
+        setSelectedMessage(cached);
+        setLoadingDetail(false);
+        return;
+      }
+      const request = new AbortController();
+      detailRequestRef.current = request;
+      setLoadingDetail(true);
       try {
         const res = await apiFetch<{ message: MessageDetail }>(
           `${apiBase}/${inboxId}/messages/${messageId}`,
+          { signal: request.signal },
         );
+        if (request.signal.aborted) {
+          return;
+        }
+        if (mode === "member") {
+          // Owner reads always go to the server so that each one is audit-logged.
+          cacheMessage(messageCacheRef.current, res.message);
+        }
         setSelectedMessage(res.message);
-      } catch (err) {
-        setSelectedMessage(null);
-        setWorkspaceError(errorMessage(err, "Failed to load message."));
-      } finally {
         setLoadingDetail(false);
+      } catch (err) {
+        if (!request.signal.aborted) {
+          setSelectedMessage(null);
+          setLoadingDetail(false);
+          setWorkspaceError(errorMessage(err, "Failed to load message."));
+        }
       }
     },
-    [apiBase],
+    [apiBase, mode],
   );
 
   const startBurst = useCallback(() => {
@@ -293,6 +360,11 @@ export function InboxWorkspace({
     try {
       await apiFetch(`${apiBase}/${selectedInbox.id}`, { method: "DELETE" });
       notify("Inbox deleted. Its address remains permanently reserved.", "info");
+      for (const cached of [...messageCacheRef.current.values()]) {
+        if (cached.inboxId === selectedInbox.id) {
+          messageCacheRef.current.delete(cached.id);
+        }
+      }
       if (mode === "owner") {
         setInboxes((prev) =>
           prev.map((item) =>
@@ -323,35 +395,55 @@ export function InboxWorkspace({
   };
 
   const handleDeleteMessage = async (messageId: string) => {
-    if (!selectedInboxId) {
+    const inboxId = selectedInboxId;
+    const removed = messages.find((item) => item.id === messageId);
+    if (!inboxId || !removed || deletedIdsRef.current.has(messageId)) {
       return;
     }
-    setDeletingMessage(true);
-    setWorkspaceError(null);
-    try {
-      await apiFetch(`${apiBase}/${selectedInboxId}/messages/${messageId}`, {
-        method: "DELETE",
-      });
-      setMessages((prev) => prev.filter((item) => item.id !== messageId));
-      setMessageCount((prev) => Math.max(0, prev - 1));
+    const removedDetail = selectedMessage?.id === messageId ? selectedMessage : null;
+    const changeCount = (delta: number) => {
+      if (selectionRef.current.inboxId === inboxId) {
+        setMessageCount((prev) => Math.max(0, prev + delta));
+      }
       setInboxes((prev) =>
         prev.map((item) =>
-          item.id === selectedInboxId
-            ? { ...item, messageCount: Math.max(0, item.messageCount - 1) }
+          item.id === inboxId
+            ? { ...item, messageCount: Math.max(0, item.messageCount + delta) }
             : item,
         ),
       );
-      if (selectedMessageId === messageId) {
-        setSelectedMessageId(null);
-        setSelectedMessage(null);
-      }
+    };
+
+    // Remove it right away; the server confirms in the background.
+    deletedIdsRef.current.add(messageId);
+    messageCacheRef.current.delete(messageId);
+    setWorkspaceError(null);
+    setMessages((prev) => prev.filter((item) => item.id !== messageId));
+    changeCount(-1);
+    if (selectedMessageId === messageId) {
+      setSelectedMessageId(null);
+      setSelectedMessage(null);
+    }
+
+    try {
+      await apiFetch(`${apiBase}/${inboxId}/messages/${messageId}`, { method: "DELETE" });
       notify("Message deleted.", "success");
     } catch (err) {
-      const msg = errorMessage(err, "Could not delete message.");
-      setWorkspaceError(msg);
-      notify(msg, "error");
-    } finally {
-      setDeletingMessage(false);
+      if (err instanceof ApiError && err.status === 404) {
+        // Already deleted elsewhere or evicted, so there is nothing to bring back.
+        notify("That message was already gone.", "info");
+        return;
+      }
+      deletedIdsRef.current.delete(messageId);
+      changeCount(1);
+      if (selectionRef.current.inboxId === inboxId) {
+        setMessages((prev) => restoreMessage(prev, removed));
+        if (removedDetail && selectionRef.current.messageId === null) {
+          setSelectedMessageId(messageId);
+          setSelectedMessage(removedDetail);
+        }
+      }
+      notify(errorMessage(err, "Could not delete message."), "error");
     }
   };
 
@@ -809,7 +901,7 @@ export function InboxWorkspace({
                                 {sender.name}
                               </span>
                               <span className="shrink-0 text-[12px] text-ink-muted">
-                                {formatRelative(msg.receivedAt)}
+                                {hydrated ? formatRelative(msg.receivedAt) : ""}
                               </span>
                             </span>
                             {sender.email && hasSeparateEmail(sender) ? (
@@ -873,7 +965,6 @@ export function InboxWorkspace({
                 message={selectedMessage}
                 loading={loadingDetail}
                 viewMode={viewMode}
-                deleting={deletingMessage}
                 onDelete={(messageId) => void handleDeleteMessage(messageId)}
               />
             </div>

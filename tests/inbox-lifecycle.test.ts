@@ -906,6 +906,62 @@ describe("inbox lifecycle service and API routes", () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
+  it("serves member reads and deletes without a transaction and never across accounts", async () => {
+    const alice = await seedUser(db, { email: "alice@example.test" });
+    const bob = await seedUser(db, { email: "bob@example.test" });
+    const inbox = await createInbox(db, TEST_ENV, alice.id);
+    const otherInbox = await createInbox(db, TEST_ENV, alice.id);
+    const messageId = await seedMessage(db, {
+      inboxId: inbox.id,
+      receivedAt: new Date("2026-12-19T12:00:00.000Z"),
+      subject: "Private subject",
+    });
+
+    const rowsSeen: unknown[] = [];
+    const query = vi.fn(async (text: string, params?: unknown[]) => {
+      const result = await db.query(text, params);
+      rowsSeen.push(...result.rows);
+      return result;
+    });
+    const withTransaction = vi.fn(db.withTransaction);
+    const spyDb = { ...db, query, withTransaction } as unknown as DbClient;
+    const as = (user: MockSessionUser, inboxId = inbox.id) => ({
+      db: spyDb,
+      env: TEST_ENV,
+      inboxId,
+      actorUserId: user.id,
+      asOwner: false,
+    });
+    const queriesFor = async (run: () => Promise<unknown>) => {
+      query.mockClear();
+      await run();
+      return query.mock.calls.length;
+    };
+
+    // Another account gets 404 everywhere, and its queries never even fetch the message.
+    await expect(getInboxMessages(as(bob))).rejects.toMatchObject({
+      status: 404,
+      code: "INBOX_NOT_FOUND",
+    });
+    const notFound = { status: 404, code: "MESSAGE_NOT_FOUND" };
+    await expect(getMessageDetail({ ...as(bob), messageId })).rejects.toMatchObject(notFound);
+    await expect(deleteMessage({ ...as(bob), messageId })).rejects.toMatchObject(notFound);
+    expect(JSON.stringify(rowsSeen)).not.toContain("Private subject");
+    // The right account with the wrong inbox does not reach it either.
+    const wrongInbox = as(alice, otherInbox.id);
+    await expect(getMessageDetail({ ...wrongInbox, messageId })).rejects.toMatchObject(notFound);
+    await expect(deleteMessage({ ...wrongInbox, messageId })).rejects.toMatchObject(notFound);
+
+    expect(await queriesFor(() => getInboxMessages(as(alice)))).toBe(2);
+    expect(await queriesFor(() => getMessageDetail({ ...as(alice), messageId }))).toBe(1);
+    expect(await queriesFor(() => deleteMessage({ ...as(alice), messageId }))).toBe(1);
+    expect(withTransaction).not.toHaveBeenCalled();
+
+    // A deleted inbox is closed to its own account as well.
+    await deleteInbox({ ...as(alice, otherInbox.id), db });
+    await expect(getInboxMessages(as(alice, otherInbox.id))).rejects.toMatchObject({ status: 404 });
+  });
+
   it("exports JSON and Markdown with metadata-only attachments and enforces 10/min rate limit", async () => {
     const alice = await seedUser(db, { email: "alice@example.test" });
     const inbox = await createInbox(db, TEST_ENV, alice.id);

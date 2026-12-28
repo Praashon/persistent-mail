@@ -175,7 +175,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => {
         return false;
       },
 
-      async jwt({ token, account, profile, user }) {
+      async jwt({ token, account, profile, user, trigger }) {
         if (account) {
           const oauthProvider = account.provider === "dev-credentials" ? "dev" : account.provider;
           const oauthSubject =
@@ -221,60 +221,39 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => {
           return token;
         }
 
-        const db = getDb();
-        if (typeof token.userId === "string" && token.userId.length > 0) {
-          let row: LiveUserLookupRow | undefined;
-          try {
-            const result = await db.query<LiveUserLookupRow>(
-              `
-                SELECT id, email, role, status
-                FROM users
-                WHERE id = $1
-                LIMIT 1
-              `,
-              [token.userId],
-            );
-            row = result.rows[0];
-          } catch {
-            // Auth.js deletes the session cookie if this callback throws, so a brief DB outage
-            // would sign the owner out. Access checks re-read the user row on every request.
-            return token;
-          }
-          if (row) {
-            token.email = row.email;
-            token.role = row.role;
-            token.status = row.status;
-            token.needsInvite = false;
-          } else {
-            delete token.userId;
-            delete token.role;
-            token.status = "disabled";
-            token.needsInvite = false;
-          }
-        } else if (
-          token.needsInvite === true &&
-          typeof token.oauthSubject === "string" &&
-          token.oauthSubject.length > 0
-        ) {
-          const result = await db.query<LiveUserLookupRow>(
+        // Normal requests skip the lookup: getOptionalSession() reads the live user row on every
+        // page and API route, and that row decides access, not the values in this token.
+        if (trigger !== "update" || typeof token.userId !== "string") {
+          return token;
+        }
+
+        let row: LiveUserLookupRow | undefined;
+        try {
+          const result = await getDb().query<LiveUserLookupRow>(
             `
               SELECT id, email, role, status
               FROM users
-              WHERE oauth_subject = $1
+              WHERE id = $1
               LIMIT 1
             `,
-            [token.oauthSubject],
+            [token.userId],
           );
-          const row = result.rows[0];
-          if (row) {
-            token.userId = row.id;
-            token.email = row.email;
-            token.role = row.role;
-            token.status = row.status;
-            token.needsInvite = false;
-          }
+          row = result.rows[0];
+        } catch {
+          // Auth.js deletes the session cookie if this callback throws, so a brief DB outage
+          // would sign the owner out.
+          return token;
         }
-
+        if (row) {
+          token.email = row.email;
+          token.role = row.role;
+          token.status = row.status;
+        } else {
+          delete token.userId;
+          delete token.role;
+          token.status = "disabled";
+        }
+        token.needsInvite = false;
         return token;
       },
 

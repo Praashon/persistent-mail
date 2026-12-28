@@ -97,13 +97,11 @@ export function MessageDetailPane({
   message,
   loading,
   viewMode,
-  deleting,
   onDelete,
 }: {
   message: MessageDetail | null;
   loading: boolean;
   viewMode: "minimal" | "security";
-  deleting: boolean;
   onDelete: (messageId: string) => void;
 }) {
   const [tab, setTab] = useState<DetailTab>("html");
@@ -184,7 +182,6 @@ export function MessageDetailPane({
             variant="dangerSoft"
             size="sm"
             onClick={() => setConfirmDelete(true)}
-            disabled={deleting}
             aria-label="Delete message"
           >
             <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
@@ -440,7 +437,6 @@ export function MessageDetailPane({
         open={confirmDelete}
         title="Delete this message?"
         confirmLabel="Delete message"
-        busy={deleting}
         onClose={() => setConfirmDelete(false)}
         onConfirm={() => {
           setConfirmDelete(false);

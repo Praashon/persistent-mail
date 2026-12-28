@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { getDb } from "@/lib/db/client";
 import { getEnv } from "@/lib/env";
-import { listUserInboxes } from "@/lib/services/inboxes";
+import { getInboxMessages, listUserInboxes } from "@/lib/services/inboxes";
 import { guardMember } from "@/components/auth/guards";
 import { InboxWorkspace } from "@/components/inbox/inbox-workspace";
 import { SiteHeader } from "@/components/site-header";
@@ -30,7 +30,18 @@ export default async function InboxDetailPage({ params }: { params: Promise<{ id
 
   const { id } = await params;
   const env = getEnv();
-  const inboxes = await listUserInboxes(getDb(), env, guard.user.id);
+  const db = getDb();
+  const [inboxes, initialPage] = await Promise.all([
+    listUserInboxes(db, env, guard.user.id),
+    // On failure the workspace requests the messages itself and shows any error.
+    getInboxMessages({
+      db,
+      env,
+      inboxId: id,
+      actorUserId: guard.user.id,
+      asOwner: false,
+    }).catch(() => null),
+  ]);
   if (!inboxes.some((inbox) => inbox.id === id)) {
     notFound();
   }
@@ -40,6 +51,7 @@ export default async function InboxDetailPage({ params }: { params: Promise<{ id
       mode="member"
       initialInboxes={inboxes}
       initialInboxId={id}
+      initialPage={initialPage}
       isOwner={guard.user.role === "owner"}
       mailDomain={env.MAIL_DOMAIN}
       maxInboxesPerAccount={env.MAX_INBOXES_PER_ACCOUNT}

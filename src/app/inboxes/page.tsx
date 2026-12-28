@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db/client";
 import { getEnv } from "@/lib/env";
-import { listUserInboxes } from "@/lib/services/inboxes";
+import { getInboxMessages, listUserInboxes } from "@/lib/services/inboxes";
 import { guardMember } from "@/components/auth/guards";
 import { InboxWorkspace } from "@/components/inbox/inbox-workspace";
 import { SiteHeader } from "@/components/site-header";
@@ -28,12 +28,25 @@ export default async function InboxesPage() {
   }
 
   const env = getEnv();
-  const inboxes = await listUserInboxes(getDb(), env, guard.user.id);
+  const db = getDb();
+  const inboxes = await listUserInboxes(db, env, guard.user.id);
+  const selectedId = inboxes[0]?.id;
+  // On failure the workspace requests the messages itself and shows any error.
+  const initialPage = selectedId
+    ? await getInboxMessages({
+        db,
+        env,
+        inboxId: selectedId,
+        actorUserId: guard.user.id,
+        asOwner: false,
+      }).catch(() => null)
+    : null;
 
   return (
     <InboxWorkspace
       mode="member"
       initialInboxes={inboxes}
+      initialPage={initialPage}
       isOwner={guard.user.role === "owner"}
       mailDomain={env.MAIL_DOMAIN}
       maxInboxesPerAccount={env.MAX_INBOXES_PER_ACCOUNT}
