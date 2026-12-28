@@ -380,7 +380,10 @@ export function MessageDetailPane({
                 <code className="font-mono">sandbox=&quot;&quot;</code>
                 ). Scripts, forms, remote images, and remote styles are blocked.
               </p>
+              {/* Changing srcDoc on a live frame adds a history entry, so Back would step through old
+                  emails. A new key gives each one a fresh frame instead. */}
               <iframe
+                key={`${message.id}-${isDark}`}
                 sandbox=""
                 srcDoc={srcDoc}
                 referrerPolicy="no-referrer"

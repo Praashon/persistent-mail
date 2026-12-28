@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowLeft,
   Dices,
   Eraser,
   Inbox,
@@ -14,7 +15,15 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
-import { type FormEvent, type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type MouseEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type {
   InboxSummary,
   MessageDetail,
@@ -22,6 +31,7 @@ import type {
   PaginatedMessages,
 } from "@/lib/services/inboxes";
 import { signOutAction } from "@/components/auth/actions";
+import { useReaderHistory } from "@/components/inbox/use-reader-history";
 import { SessionKeepalive } from "@/components/auth/session-keepalive";
 import { BrandLink } from "@/components/brand";
 import { MessageDetailPane } from "@/components/inbox/message-detail";
@@ -356,6 +366,67 @@ export function InboxWorkspace({
     [apiBase, mode],
   );
 
+  const closeMessage = useCallback(() => {
+    detailRequestRef.current?.abort();
+    setSelectedMessageId(null);
+    setSelectedMessage(null);
+    setLoadingDetail(false);
+    setWorkspaceError(null);
+  }, []);
+
+  // Below the three-pane layout an open email fills the screen (see .pm-reader-open).
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 64rem)");
+    const update = () => setNarrow(!wide.matches);
+    update();
+    wide.addEventListener("change", update);
+    return () => wide.removeEventListener("change", update);
+  }, []);
+  const readerMessageId = narrow ? selectedMessageId : null;
+
+  useReaderHistory({
+    messageId: readerMessageId,
+    onBack: closeMessage,
+    onForward: (messageId) => {
+      if (!narrow || !selectedInboxId || !messages.some((item) => item.id === messageId)) {
+        return false;
+      }
+      void openMessage(selectedInboxId, messageId);
+      return true;
+    },
+  });
+
+  const readerRef = useRef<HTMLDivElement>(null);
+  const backButtonRef = useRef<HTMLButtonElement>(null);
+  const messagesHeadingRef = useRef<HTMLHeadingElement>(null);
+  const openedReaderRef = useRef<{ messageId: string; scrollY: number } | null>(null);
+  useLayoutEffect(() => {
+    if (readerMessageId) {
+      openedReaderRef.current = { messageId: readerMessageId, scrollY: window.scrollY };
+      readerRef.current?.scrollTo(0, 0);
+      backButtonRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    const opened = openedReaderRef.current;
+    if (!opened) {
+      return;
+    }
+    openedReaderRef.current = null;
+    const row = document.querySelector<HTMLElement>(`[data-message-id="${opened.messageId}"]`);
+    if (narrow) {
+      window.scrollTo(0, opened.scrollY);
+    }
+    // A deleted email has no row to return to.
+    (row ?? messagesHeadingRef.current)?.focus({ preventScroll: true });
+    if (narrow && row) {
+      const { top, bottom } = row.getBoundingClientRect();
+      if (bottom < 0 || top > window.innerHeight) {
+        row.scrollIntoView({ block: "center" }); // Opened on a wide screen, so never scrolled to.
+      }
+    }
+  }, [narrow, readerMessageId]);
+
   const startBurst = useCallback(() => {
     if (!selectedInboxId) {
       return;
@@ -556,7 +627,8 @@ export function InboxWorkspace({
       changeCount(1);
       if (selectionRef.current.inboxId === inboxId) {
         setMessages((prev) => restoreMessage(prev, removed));
-        if (removedDetail && selectionRef.current.messageId === null) {
+        // On a phone the user is back in the list, so the email must not pop open again.
+        if (removedDetail && !narrow && selectionRef.current.messageId === null) {
           setSelectedMessageId(messageId);
           setSelectedMessage(removedDetail);
         }
@@ -978,7 +1050,13 @@ export function InboxWorkspace({
             >
               <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-surface-low px-4 py-3">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-[15px] font-semibold text-ink">Messages</h2>
+                  <h2
+                    ref={messagesHeadingRef}
+                    tabIndex={-1}
+                    className="rounded-lg text-[15px] font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    Messages
+                  </h2>
                   <span className="rounded-full bg-primary-container px-2.5 py-0.5 text-[12px] font-medium whitespace-nowrap text-on-primary-container tabular-nums">
                     {messageCount} / {maxMessagesPerInbox}
                   </span>
@@ -1019,6 +1097,7 @@ export function InboxWorkspace({
                             type="button"
                             onClick={() => void openMessage(selectedInbox.id, msg.id)}
                             aria-current={active ? "true" : undefined}
+                            data-message-id={msg.id}
                             className={`pm-btn flex w-full min-w-0 flex-col rounded-2xl border p-3.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${
                               active
                                 ? "border-primary bg-surface-lowest"
@@ -1089,7 +1168,30 @@ export function InboxWorkspace({
               </div>
             </section>
 
-            <div className="min-w-0 p-3 sm:p-4 lg:min-h-0 lg:overflow-y-auto">
+            <div
+              ref={readerRef}
+              className={`min-w-0 p-3 sm:p-4 lg:min-h-0 lg:overflow-y-auto ${
+                selectedMessageId ? "pm-reader-open" : "max-lg:hidden"
+              }`}
+            >
+              {selectedMessageId ? (
+                <div className="sticky -top-3 z-10 -mx-3 -mt-3 mb-3 sm:-top-4 border-b bg-surface-lowest px-3 py-2 sm:-mx-4 sm:-mt-4 sm:mb-4 sm:px-4 lg:hidden">
+                  <button
+                    ref={backButtonRef}
+                    type="button"
+                    onClick={closeMessage}
+                    className={buttonClass("tonal", "md")}
+                  >
+                    <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+                    Back to messages
+                  </button>
+                </div>
+              ) : null}
+              {selectedMessageId && workspaceError ? (
+                <Notice tone="error" role="alert" className="mb-3 lg:hidden">
+                  {workspaceError}
+                </Notice>
+              ) : null}
               <MessageDetailPane
                 message={selectedMessage}
                 loading={loadingDetail}

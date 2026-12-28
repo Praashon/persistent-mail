@@ -171,6 +171,34 @@ body {
     opacity 150ms ease-out;
 }
 
+/* ---------- Full-screen email view below the three-pane layout ---------- */
+
+@media (width < 64rem) {
+  .pm-reader-open {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background-color: var(--pm-surface);
+  }
+
+  /* Everything else keeps its layout, so the list keeps its scroll position, but cannot be seen,
+     focused, or read by a screen reader. */
+  html:has(.pm-reader-open) {
+    overflow: hidden;
+  }
+
+  body:has(.pm-reader-open) {
+    visibility: hidden;
+  }
+
+  .pm-reader-open,
+  .pm-toasts {
+    visibility: visible;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

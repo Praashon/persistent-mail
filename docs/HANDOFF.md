@@ -45,6 +45,13 @@ Last updated: 2026-12-28. Status: **deployed and live-verified**.
 `DELETE /api/inboxes/[id]/messages` (and the audited `/api/owner/...` version) permanently deletes every
 message in an inbox. The inbox stays active. Deleting an inbox still leaves a permanent tombstone.
 
+## Phone and tablet email view
+
+Below 64rem (Tailwind `lg`) an open email fills the screen (`.pm-reader-open` in `globals.css`). The
+list stays laid out but hidden, which preserves its scroll position. `use-reader-history.ts` keeps one
+extra history entry while the view is open, so the browser's Back button closes it. The message ID is
+in the entry's state, never in the URL. A reload shows the list.
+
 ## Performance
 
 - `vercel.json` pins functions to Singapore (`sin1`), next to the Neon database.
