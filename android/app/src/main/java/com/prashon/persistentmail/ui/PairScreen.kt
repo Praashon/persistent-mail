@@ -55,12 +55,11 @@ import com.prashon.persistentmail.mail.normalizePairingCode
 import com.prashon.persistentmail.mail.parsePairingQr
 import kotlinx.coroutines.launch
 
-private const val DEFAULT_SERVER = ""
 private const val MAX_LABEL = 64
 
 class PairViewModel(private val repository: MailRepository, session: Session) : MailViewModel() {
     val notice = session.notice
-    var server by mutableStateOf(DEFAULT_SERVER)
+    var server by mutableStateOf("")
     var code by mutableStateOf("")
     var label by mutableStateOf(Build.MODEL.take(MAX_LABEL))
 
@@ -228,6 +227,7 @@ private fun ManualCode(model: PairViewModel) = Column(
         model.server,
         { model.server = it },
         label = { Text("Server URL") },
+        placeholder = { Text("https://your-app.example.com") },
         singleLine = true,
         shape = MaterialTheme.shapes.small,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),

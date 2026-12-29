@@ -1,190 +1,296 @@
-# Persistent Mail
+<div align="center">
 
-Persistent Mail is a private, personal, receive-only email alias inbox for a single owner. The owner
-signs in with Google, names or randomly generates addresses on the configured mail domain, and
-reads incoming messages across devices.
+# 📬 Persistent Mail
 
-Repository: <https://github.com/praashon/temp-mail-unlimited>
+**Your own private, receive-only email aliases. Self-hosted, for one person.**
 
-> **Authority:** [`PLAN.md`](PLAN.md) is the canonical product, architecture, security, and
-> acceptance specification. [`AGENTS.md`](AGENTS.md) contains durable instructions for coding
-> agents. Live DNS changes, credential creation, and production deployment require explicit owner
-> approval via [`docs/DNS_AND_DEPLOYMENT_CHECKLIST.md`](docs/DNS_AND_DEPLOYMENT_CHECKLIST.md).
+Give every website its own address, keep it for as long as you like, and read the mail on the web or on Android.
+
+![Next.js](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![Postgres](https://img.shields.io/badge/Neon-Postgres-4169E1?logo=postgresql&logoColor=white)
+![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Email_Workers-F38020?logo=cloudflare&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Android-Jetpack_Compose-7F52FF?logo=kotlin&logoColor=white)
+
+[Features](#features) · [How it works](#how-it-works) · [Quickstart](#local-quickstart) · [Self-hosting](#self-hosting-guide) · [Limits](#boundaries-and-disclosures)
+
+</div>
+
+---
+
+## Features
+
+| | |
+| --- | --- |
+| 🔐 **Owner-only sign-in** | Google OAuth with one allowed account (`OWNER_EMAIL`). Everyone else is rejected, and nothing is stored about them. |
+| 🏷️ **Aliases that last** | Pick a name (`shopping@…`) or generate a random 26-character address. Up to 30 active inboxes, with no time expiry. |
+| 🗂️ **Predictable storage** | Each inbox keeps its newest 100 messages. The 101st removes the oldest, with a warning from 90. |
+| 🛡️ **Untrusted by default** | Email HTML is sanitized and shown in a locked-down frame. Scripts, forms, remote images, and remote styles are blocked. |
+| 🔢 **Codes and links** | Possible verification codes and links are pulled out for one-tap copying. They are guesses, and labeled that way. |
+| 🔔 **Optional notifications** | Web Push for browsers and Firebase Cloud Messaging for Android, each with a setting to hide sender and subject. |
+| 📱 **Native Android app** | Kotlin and Jetpack Compose. Pairs by QR code, reads saved mail offline, and has light and dark themes. |
+| 📤 **Your data** | Export to JSON or Markdown. Delete a message, clear an inbox, or retire an address for good. |
+
+## How it works
+
+```mermaid
+flowchart LR
+    S([Sender]) -->|SMTP| R[Cloudflare<br/>Email Routing]
+    R --> W[Email Worker<br/>size check + HMAC signature]
+    W -->|signed raw message| H
+
+    subgraph V[Next.js on Vercel]
+        H[Webhook<br/>verify, parse, sanitize]
+        A[JSON API and web pages]
+    end
+
+    H --> D[(Neon<br/>Postgres)]
+    D --- A
+    A -->|Google sign-in| B[Web app]
+    A -->|paired device token| M[Android app]
+    H -.->|optional push| B
+    H -.->|optional FCM| M
+```
+
+1. Cloudflare receives the email and hands it to a small Worker. The Worker checks the size, signs the raw
+   message, and posts it to the app.
+2. The webhook verifies the signature, timestamp, and one-time nonce, then parses and sanitizes the message and
+   stores it in one transaction.
+3. If the app or the database is down, the Worker reports a temporary failure so that the sender tries again.
+   Mail is not acknowledged before it is stored.
+
+## Local quickstart
+
+You need **Node.js 22+** and **pnpm 12**. No cloud accounts are required.
+
+```bash
+git clone <your-fork-url> persistent-mail
+cd persistent-mail
+pnpm install
+cp .env.example .env.local
+```
+
+In `.env.local`, set:
+
+```ini
+DATABASE_URL=pglite://./.data/pglite
+DEV_AUTH_BYPASS=true
+```
+
+The first is an embedded Postgres saved on disk. The second signs you in without Google and works only in local
+development: production refuses to start with it.
+
+```bash
+mkdir -p .data
+pnpm db:migrate
+pnpm dev
+```
+
+Open <http://localhost:3000>, sign in with the address in `OWNER_EMAIL`, and create an inbox. Then send it a
+synthetic email from a second terminal:
+
+```bash
+pnpm dev:send-email --to <name>@mail.example.com
+```
+
+## Self-hosting guide
+
+You need a domain you control, and accounts with [Neon](https://neon.com), [Vercel](https://vercel.com),
+[Cloudflare](https://www.cloudflare.com), and Google Cloud. The project is designed to fit their free plans.
+Limits change, so check them first.
+
+Every variable is described in [`.env.example`](.env.example). Before you touch live DNS, work through the
+[DNS and deployment checklist](docs/DNS_AND_DEPLOYMENT_CHECKLIST.md).
+
+### 1. Database: Neon Postgres
+
+Create a Neon project and copy its connection string. Then apply the migrations from your computer, in Bash.
+Reading the value this way keeps it out of your shell history:
+
+```bash
+read -rs DATABASE_URL && export DATABASE_URL
+pnpm db:migrate
+unset DATABASE_URL
+```
+
+Run this again after an update that adds files to `db/migrations`, **before** deploying the new code.
+
+### 2. Sign-in: Google OAuth
+
+1. In the Google Cloud console, configure the consent screen and create an OAuth client of type **Web application**.
+2. Add the redirect URI `https://<your-app>/api/auth/callback/google`.
+3. Keep the client ID and secret for `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`.
+4. Set `OWNER_EMAIL` to your Google account's address, and turn on 2-Step Verification for that account.
+
+### 3. Web app: Vercel
+
+Import your fork into Vercel and set these variables for **Production**:
+
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | The Neon connection string |
+| `AUTH_SECRET` | `openssl rand -base64 32` |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | From step 2 |
+| `OWNER_EMAIL` | The only account that may sign in |
+| `MAIL_DOMAIN` | The domain that receives mail, such as `mail.example.com` |
+| `EMAIL_WEBHOOK_SECRET` | `openssl rand -hex 32`; the Worker needs the same value |
+| `CRON_SECRET` | `openssl rand -hex 24` |
+
+Leave `DEV_AUTH_BYPASS` unset. Use separate values and a separate database for Preview deployments.
+
+[`vercel.json`](vercel.json) schedules the daily housekeeping job, which Vercel authorizes with `CRON_SECRET`. It
+removes expired technical records and never deletes messages. The same file runs functions in Singapore (`sin1`):
+change `regions` to the one nearest your database.
+
+### 4. Incoming mail: Cloudflare
+
+Add your domain to Cloudflare and turn on Email Routing. Then choose **one** Worker:
+
+| Worker | Use it when |
+| --- | --- |
+| [`workers/email-ingress`](workers/email-ingress) | The domain is used only for Persistent Mail (recommended) |
+| [`workers/mailto-router`](workers/mailto-router/worker.js) | The domain also receives other mail. It is a single file to paste into the dashboard, and it can forward one subdomain to a personal mailbox |
+
+For `email-ingress`, set `MAIL_DOMAIN` under `[env.production.vars]` in
+[`wrangler.toml`](workers/email-ingress/wrangler.toml), then deploy it and add its two secrets:
+
+```bash
+cd workers/email-ingress
+pnpm exec wrangler deploy --env production
+pnpm exec wrangler secret put WEBHOOK_URL --env production
+pnpm exec wrangler secret put EMAIL_WEBHOOK_SECRET --env production
+```
+
+`WEBHOOK_URL` is `https://<your-app>/api/webhooks/email`. It must be the final address, because redirects are not
+followed. For `mailto-router`, set `MAIL_DOMAIN`, `WEBHOOK_URL`, and `EMAIL_WEBHOOK_SECRET` in the Worker's
+settings instead.
+
+Finally, point the domain's **catch-all** routing rule at the Worker.
+
+> [!IMPORTANT]
+> Cloudflare documents catch-all rules for a domain itself, not for its subdomains. A separate domain is the
+> simplest choice. If the domain already receives mail, save its DNS records before changing anything.
+
+### 5. Optional extras
+
+<details>
+<summary><strong>Browser notifications (Web Push)</strong></summary>
+
+Generate a key pair:
+
+```bash
+pnpm exec web-push generate-vapid-keys
+```
+
+Set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` (your app's `https://` address) in Vercel and
+redeploy. Then turn notifications on with the bell in an inbox, on each device.
+
+</details>
+
+<details>
+<summary><strong>Android app (Android 8.0 or later)</strong></summary>
+
+GitHub Actions builds the app in your fork, so you do not need Android Studio.
+
+1. Fork this repository and enable Actions.
+2. Create a signing key, once, outside the repository. Back it up: without it, you cannot update the installed app.
+
+   ```bash
+   keytool -genkeypair -keystore release.jks -alias persistent-mail -keyalg RSA -keysize 4096 -validity 10000
+   ```
+
+3. Add four repository secrets under **Settings → Secrets and variables → Actions**:
+
+   | Secret | Value |
+   | --- | --- |
+   | `ANDROID_KEYSTORE_BASE64` | The output of `base64 -w0 release.jks` |
+   | `ANDROID_KEYSTORE_PASSWORD` | The keystore password |
+   | `ANDROID_KEY_ALIAS` | `persistent-mail` |
+   | `ANDROID_KEY_PASSWORD` | The same password |
+
+4. Run **Actions → Android → Run workflow**, download `persistent-mail-apk`, and install it. Later builds install
+   over it and keep the pairing. Without the secrets, you get a debug APK that cannot be updated in place.
+5. In the web app, open **Mobile app → Pair Android device** and scan the code.
+
+On a public repository, anyone signed in to GitHub can download workflow artifacts. The APK contains no server
+address, token, or signing key. If you add Firebase, it does contain your Firebase client settings.
+
+</details>
+
+<details>
+<summary><strong>Android notifications (Firebase)</strong></summary>
+
+1. Create a Firebase project and add an Android app with the `applicationId` from
+   [`android/app/build.gradle.kts`](android/app/build.gradle.kts).
+2. Store the output of `base64 -w0 google-services.json` as the repository secret `ANDROID_GOOGLE_SERVICES_JSON`,
+   then build the app again.
+3. Create a service account key for the same project. Copy its `project_id`, `client_email`, and `private_key` to
+   `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, and `FCM_PRIVATE_KEY` in Vercel, and redeploy.
+
+Firebase messages are not end-to-end encrypted: Google can read the sender and subject unless you hide them in the
+app's settings.
+
+</details>
 
 ## Boundaries and disclosures
 
-Persistent Mail is a best-effort personal project with strict limits — not an unlimited public
-email service.
+Persistent Mail is a best-effort personal project with strict limits, not a public email service.
 
-- **Owner-only & capped:** 1 account (`OWNER_EMAIL`) with up to 30 active inboxes. Every other Google
-  account is rejected, and there is no invite flow.
-- **Custom or random addresses:** Choose a name (2–64 lowercase letters, digits, dots, hyphens, or
-  underscores) or generate a random 26-character one. `hi`, `postmaster`, `abuse`, and
-  `mailer-daemon` are reserved, and a deleted name can never be used again.
-- **Clear or delete:** Clearing an inbox permanently deletes its messages and keeps the address
-  receiving mail. Deleting an inbox also retires its address for good.
-- **Long sessions:** Sign-in lasts 180 days (`SESSION_MAX_AGE_DAYS`, 1–365) and renews about once a
-  day while the app is in use. Rotating `AUTH_SECRET` signs out every browser, but not paired phones.
-- **Android pairing:** The "Mobile app" dialog pairs up to 10 phones with a one-time QR code and
-  revokes them. The app is in [`android/`](android/); see
-  [`docs/HANDOFF.md`](docs/HANDOFF.md#android-app-phase-3) to install it.
-- **Background notifications (optional):** Web Push for browsers and Firebase for paired phones. Both
-  stay off until their keys are set (see `.env.example`).
-- **Receive-only:** No outbound sending, replying, or forwarding.
-- **No attachments stored:** Attachment contents are discarded; only filename, media type, and size
-  metadata are retained.
-- **No time-based expiry:** Active addresses do not expire by time and deleted addresses stay
-  reserved (never reassigned).
-- **100-message FIFO retention:** Each inbox keeps the newest 100 messages (warning at 90); the
-  101st evicts the oldest. Stored bodies are capped at 64 KiB combined text + sanitized HTML, and
-  raw inbound messages over 2 MiB are rejected without truncation.
-- **Owner inspection & audit logging:** The owner can inspect every inbox. This is disclosed on the
-  sign-in page and in the privacy notice, and owner reads, exports, deletions, and account changes
-  are recorded in the audit log (without logging message bodies or secrets).
-- **No evasion or acceptance promises:** Persistent Mail does not provision Gmail accounts, rotate
-  domains, change fingerprints, or bypass website email restrictions. It never promises acceptance
-  by X/Twitter or any third party.
-- **Not for high-stakes accounts:** Do not use it for banking, government, or primary recovery
-  accounts.
-- **No SLA:** Free-tier hosting is best effort, limits can change, and there is no uptime or
-  delivery guarantee.
+- **Receive-only.** It cannot send, reply, or forward from the app.
+- **No attachments.** Only their name, type, and size are kept. The files are discarded.
+- **Size limits.** Messages over 2 MiB are rejected. Up to 64 KiB of text and HTML is stored per message.
+- **Addresses are final.** A deleted address is never reused, not even by you.
+- **The owner sees everything.** The owner can read every inbox, and owner reads are written to an audit log without
+  message content.
+- **No promises about other websites.** A site may refuse your address. This project does not evade such blocks, rotate
+  domains, or create Gmail accounts.
+- **Not for important accounts.** Do not use it for banking, government, or primary account recovery.
+- **No guarantees.** It targets free plans, whose limits can change, and has no uptime or delivery promise. Vercel's
+  Hobby plan allows only personal, non-commercial use.
 
-## Stack
-
-| Layer | Technology |
-| --- | --- |
-| Web app & API | Next.js App Router, React, TypeScript, Tailwind CSS (deployed on Vercel Hobby for non-commercial personal use) |
-| Mail ingress | Cloudflare DNS, Email Routing, and a minimal HMAC-signing Email Worker (`workers/mailto-router` in production; `workers/email-ingress` for a dedicated domain) |
-| Database | Neon Postgres in preview/production; embedded PGlite (`pglite://memory` or `pglite://./.data/pglite`) for local dev/tests |
-| Authentication | Google OAuth via Auth.js (`next-auth`) with server-enforced owner allowlist |
-| Scheduled housekeeping | Protected daily Vercel cron (`vercel.json` -> `/api/cron/housekeeping`) |
-| Shared contract | Workspace package `@persistent-mail/shared` (`packages/shared`) |
-
-## Local setup
-
-Prerequisites: **Node.js 22+** and **pnpm 12.x** (CI pins `12.25.1`).
-
-1. **Install dependencies:**
-
-   ```bash
-   pnpm install
-   ```
-
-2. **Create `.env.local` from `.env.example`:**
-
-   ```bash
-   cp .env.example .env.local
-   ```
-
-   Never commit `.env.local` or real secrets. Key local defaults:
-   - `DATABASE_URL=pglite://memory` (ephemeral in-memory PGlite) or `pglite://./.data/pglite`
-     (persisted locally).
-   - **Turnstile keys are optional.** Personal mode has no public form, so leave them blank.
-   - **Updating an older `.env.local`:** set `MAX_ACCOUNTS=1`, `MAX_INBOXES_PER_ACCOUNT=30`, and
-     `MAX_ACTIVE_INBOXES_GLOBAL=30`. Values in the file override the new defaults.
-   - **Optional local-only `DEV_AUTH_BYPASS=true`:** To develop locally without Google OAuth
-     credentials, you may set `DEV_AUTH_BYPASS=true` in `.env.local`. Never enable it in preview or
-     production — environment validation throws if `DEV_AUTH_BYPASS=true` when
-     `NODE_ENV=production` or `VERCEL_ENV=production`.
-   - Set placeholder or locally generated values for `AUTH_SECRET`, `EMAIL_WEBHOOK_SECRET`, and
-     `CRON_SECRET` (use at least 16 alphanumeric characters for `CRON_SECRET`).
-
-3. **Run database migrations:**
-
-   ```bash
-   pnpm db:migrate
-   ```
-
-4. **Start the development server:**
-
-   ```bash
-   pnpm dev
-   ```
-
-5. **Send a synthetic inbound email locally (no live SMTP required):**
-
-   ```bash
-   pnpm dev:send-email
-   ```
-
-   This posts a signed synthetic fixture to the local webhook endpoint using
-   `EMAIL_WEBHOOK_SECRET`.
-
-## Verification commands
+## Development
 
 ```bash
-pnpm lint            # ESLint (--max-warnings=0)
-pnpm format:check    # Prettier check across code, config, workflows, and docs
-pnpm typecheck       # TypeScript checks for workspace packages, worker, and app
-pnpm test            # Vitest application test suite (PGlite by default)
-pnpm test:worker     # Cloudflare Email Worker test suite
-pnpm build           # Production Next.js build
-pnpm verify          # Runs lint, format:check, typecheck, test, test:worker, and build
+pnpm lint            # ESLint, no warnings allowed
+pnpm format:check    # Prettier
+pnpm typecheck       # App, packages, and Workers
+pnpm test            # App tests, on embedded Postgres
+pnpm test:worker     # Email Worker tests
+pnpm build           # Production build
+pnpm verify          # All of the above
 ```
 
-Dry-run the Cloudflare Email Worker bundle without deploying:
-
-```bash
-pnpm --filter @persistent-mail/email-ingress exec wrangler deploy --dry-run
-```
-
-### Android app
-
-Needs JDK 17 or later and an Android SDK with platform 35 (`ANDROID_HOME`):
+The Android app needs JDK 17+ and an Android SDK with platform 35 (`ANDROID_HOME`):
 
 ```bash
 cd android && ./gradlew testDebugUnitTest assembleDebug
 ```
 
-### Optional PostgreSQL concurrency tests
-
-By default, `pnpm test` runs against embedded PGlite. To validate row locking, uniqueness retries,
-and cap enforcement against real PostgreSQL, run tests with `TEST_DATABASE_URL` pointing to a
-disposable Postgres instance or Neon test branch (never production):
+To also run the concurrency tests, set `TEST_DATABASE_URL` to a disposable Postgres database, never production:
 
 ```bash
 TEST_DATABASE_URL="postgres://user:pass@localhost:5432/persistent_mail_test" pnpm test
 ```
 
-## Repository layout
+### Project layout
 
 ```text
-.
-├── .github/workflows/ci.yml           # CI pipeline (lint, format, typecheck, tests, dry-run, build)
-├── .github/workflows/android.yml      # Android unit tests and APK
-├── android/                           # Native Android app (Kotlin, Gradle; not a pnpm package)
-├── db/migrations/                     # Checked-in SQL migrations
-├── docs/
-│   ├── HANDOFF.md                     # Current state and next step
-│   └── DNS_AND_DEPLOYMENT_CHECKLIST.md # Manual pre-flight DNS, secrets, cron & rollout checklist
-├── packages/shared/                   # Shared constants, address helpers, webhook HMAC signing
-├── scripts/                           # CLI utilities (db:migrate, dev:send-email)
-├── src/                               # Next.js App Router app, API routes, auth, DB, security libs
-├── tests/                             # Automated Vitest test suites
-├── workers/email-ingress/             # Cloudflare Email Worker and wrangler.toml
-├── workers/mailto-router/             # Paste-ready catch-all Email Worker for a shared domain
-├── .env.example                       # Placeholder environment variable contract
-├── next.config.ts                     # Security headers (CSP, Referrer-Policy, frame-ancestors)
-├── vercel.json                        # Daily protected housekeeping cron configuration
-├── AGENTS.md                          # Mandatory coding-agent instructions
-├── PLAN.md                            # Canonical product, architecture, and security specification
-└── persistent_mail_architecture_blueprint.md # Historical input (superseded by PLAN.md)
+src/                     Next.js app: pages, API routes, auth, services
+db/migrations/           SQL migrations
+packages/shared/         Address rules and webhook signing, shared with the Worker
+workers/email-ingress/   Email Worker for a dedicated domain
+workers/mailto-router/   Email Worker for a domain that also gets other mail
+android/                 Kotlin and Jetpack Compose app
+scripts/                 Migrations and synthetic test emails
+tests/                   App tests
+.github/workflows/       CI and the Android build
 ```
 
-## Deployment
+### Documentation
 
-Before touching authoritative DNS, Cloudflare Email Routing, credentials, or Vercel/Worker
-deployments, follow [`docs/DNS_AND_DEPLOYMENT_CHECKLIST.md`](docs/DNS_AND_DEPLOYMENT_CHECKLIST.md).
-The placeholder receiving domain is `mail.example.com`; configure your own dedicated non-personal
-domain and review the Cloudflare subdomain catch-all caveat in the checklist.
-
-## Documentation
-
-- [`AGENTS.md`](AGENTS.md): mandatory instructions for coding agents.
-- [`PLAN.md`](PLAN.md): canonical architecture, limits, data contract, phases, and acceptance criteria.
-- [`docs/HANDOFF.md`](docs/HANDOFF.md): current state, latest verification results, and next step.
-- [`docs/DNS_AND_DEPLOYMENT_CHECKLIST.md`](docs/DNS_AND_DEPLOYMENT_CHECKLIST.md): manual DNS,
-  subdomain catch-all, preview/production separation, secrets, cron, Worker CPU, and rollback
-  checklist.
-- [`persistent_mail_architecture_blueprint.md`](persistent_mail_architecture_blueprint.md):
-  historical input, superseded by `PLAN.md`.
+- [`PLAN.md`](PLAN.md): the specification for product, architecture, security, and acceptance
+- [`docs/HANDOFF.md`](docs/HANDOFF.md): current state and next steps
+- [`docs/DNS_AND_DEPLOYMENT_CHECKLIST.md`](docs/DNS_AND_DEPLOYMENT_CHECKLIST.md): checks before going live
+- [`AGENTS.md`](AGENTS.md): instructions for coding agents
+- [`persistent_mail_architecture_blueprint.md`](persistent_mail_architecture_blueprint.md): the original idea, replaced
+  by `PLAN.md`

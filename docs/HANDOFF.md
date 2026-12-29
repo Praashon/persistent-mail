@@ -1,7 +1,7 @@
 # Handoff
 
-Last updated: 2026-12-29. Status: **deployed and live-verified** up to `fa5be48`.
-The Android app is built and tested against a local server, but its backend (`8c66152`) is not deployed yet.
+Last updated: 2026-12-29. Status: **deployed** up to `e3652a8`, which includes the Android backend
+(`8c66152`), and live-verified up to `fa5be48`. The Android app is tested against a local server only.
 [`PLAN.md`](../PLAN.md) is the canonical specification.
 
 ## Current architecture
@@ -11,7 +11,7 @@ The Android app is built and tested against a local server, but its backend (`8c
 - **Sign-in:** Google OAuth through Auth.js. Only `OWNER_EMAIL` can sign in. Sessions are signed
   JWT cookies; access checks re-read the user row from the database on every request.
 - **Database:** Neon Postgres in preview/production, PGlite locally. Three migrations in
-  `db/migrations`; `0001` and `0002` are applied on Neon, `0003` is not.
+  `db/migrations`, all applied on production Neon.
 - **Mail ingress:** the live Cloudflare Email Worker is `workers/mailto-router`. It signs each raw
   message and posts it to `/api/webhooks/email`, which verifies, parses, sanitizes, and stores it.
 - **Housekeeping:** daily Vercel cron to `/api/cron/housekeeping`.
@@ -85,9 +85,9 @@ The server side and the pairing dialog. The rules are in `PLAN.md` section 4.
 - Google has deprecated the FCM `token` field in favor of `fid`. The server sends `token`, which accepts
   both for now, so the app may register either kind of ID. Plan a switch to `fid`.
 
-To deploy (needs owner approval): apply `0003_mobile_devices.sql` on Neon **first**, because daily
-housekeeping fails without its tables, then deploy. Android push stays off until the three `FCM_*`
-variables are set.
+Deployed on Vercel, with `0003_mobile_devices.sql` applied on production Neon. A new environment needs that
+migration **before** the code, because daily housekeeping fails without its tables. Android push stays off
+until the three `FCM_*` variables are set.
 
 ## Android app, phase 3
 
@@ -127,7 +127,8 @@ APK is the exception: the key changes, so unpair and uninstall the old app once.
 
 ### Signing key
 
-Not set up yet. The workflow signs a release APK once these four repository secrets exist:
+All four repository secrets are configured; the first signed GitHub Actions run is still to come. The
+workflow signs a release APK when all of them exist, and builds a debug APK otherwise:
 
 | Secret                      | Value                                                       |
 | --------------------------- | ----------------------------------------------------------- |
@@ -136,7 +137,7 @@ Not set up yet. The workflow signs a release APK once these four repository secr
 | `ANDROID_KEY_ALIAS`         | The key's alias, `persistent-mail` with the command below   |
 | `ANDROID_KEY_PASSWORD`      | The same password: `keytool` uses one for the store and key |
 
-Create the key once, outside the repository. `keytool` asks for the password:
+To set up a fork, create a key once, outside the repository. `keytool` asks for the password:
 
 ```bash
 keytool -genkeypair -keystore release.jks -alias persistent-mail -keyalg RSA -keysize 4096 -validity 10000
@@ -147,6 +148,9 @@ app, and it has to be uninstalled and paired again. Every run raises the version
 plus the run number, and the name is `1.0.<run number>`. A local `./gradlew assembleRelease` without the
 `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`
 variables leaves the APK unsigned.
+
+In a public repository, anyone signed in to GitHub can download workflow artifacts. The APK holds no
+server address, token, or signing key, but it does include the Firebase client settings when they are used.
 
 For notifications, store the Firebase file as the repository secret `ANDROID_GOOGLE_SERVICES_JSON`
 (the output of `base64 -w0 android/app/google-services.json`) and set the three `FCM_*` variables on
