@@ -1,7 +1,7 @@
 # Handoff
 
 Last updated: 2026-12-29. Status: **deployed** up to `e3652a8`, which includes the Android backend
-(`8c66152`), and live-verified up to `fa5be48`. The Android app is tested against a local server only.
+(`8c66152`). The signed Android app `v1.0.2` (code `102`) works on a real phone against production.
 [`PLAN.md`](../PLAN.md) is the canonical specification.
 
 ## Current architecture
@@ -127,8 +127,8 @@ APK is the exception: the key changes, so unpair and uninstall the old app once.
 
 ### Signing key
 
-All four repository secrets are configured; the first signed GitHub Actions run is still to come. The
-workflow signs a release APK when all of them exist, and builds a debug APK otherwise:
+All four repository secrets are configured, and GitHub Actions has built and signed `v1.0.2` (code `102`).
+The workflow signs a release APK when all of them exist, and builds a debug APK otherwise:
 
 | Secret                      | Value                                                       |
 | --------------------------- | ----------------------------------------------------------- |
@@ -190,7 +190,8 @@ Vercel.
   request. Notifications were tested with simulated pushes, not through Firebase.
 
 On 2026-12-29, the workflow's build step was run locally with a throwaway key, and version 108 installed over
-an unpaired 107. It has not run on GitHub with real secrets.
+an unpaired 107. GitHub Actions then built `v1.0.2` (code `102`) with the real secrets, and the owner confirmed
+it working on a real phone against production. Updating a paired phone in place is still to be confirmed.
 
 Also on 2026-12-29, after the redesign and with the same emulator setup, without a crash: pairing by typing,
 creating custom and random addresses, search, copying, waiting for mail, swiping to cancel and to delete, the
