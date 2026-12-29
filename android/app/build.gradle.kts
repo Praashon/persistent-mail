@@ -15,6 +15,13 @@ if (fcmEnabled) {
     apply(plugin = libs.plugins.google.services.get().pluginId)
 }
 
+fun env(name: String): String? = System.getenv(name)?.ifBlank { null }
+
+// Release signing is optional too: without all four values, the release APK is left unsigned.
+val signing = listOf("ANDROID_KEYSTORE_PATH", "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD")
+    .mapNotNull(::env)
+    .takeIf { it.size == 4 }
+
 android {
     namespace = "com.prashon.persistentmail"
     compileSdk = 35
@@ -23,9 +30,28 @@ android {
         applicationId = "com.prashon.persistentmail"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = env("PM_VERSION_CODE")?.toInt() ?: 1
+        versionName = env("PM_VERSION_NAME") ?: "1.0.0"
         buildConfigField("boolean", "FCM_ENABLED", fcmEnabled.toString())
+    }
+
+    signingConfigs {
+        signing?.let { (path, password, alias, aliasPassword) ->
+            create("release") {
+                storeFile = file(path)
+                storePassword = password
+                keyAlias = alias
+                keyPassword = aliasPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // Tink, Room, and kotlinx.serialization use reflection, which shrinking can break.
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
+        }
     }
 
     buildFeatures {

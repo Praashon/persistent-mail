@@ -108,13 +108,37 @@ The server must run the phase 1 backend first, or pairing fails.
 
 1. On GitHub, open **Actions → Android** and choose the newest successful run. It starts on a push that
    touches `android/`, or by hand with **Run workflow**.
-2. Under **Artifacts**, download `persistent-mail-debug-apk` and unzip it.
-3. Copy `app-debug.apk` to the phone, open it, and allow installs from that source. With a cable,
-   `adb install app-debug.apk` does the same.
+2. Under **Artifacts**, download `persistent-mail-apk` and unzip it. Without the signing secrets below,
+   the artifact is `persistent-mail-debug-apk` instead.
+3. Copy the `.apk` file to the phone, open it, and allow installs from that source. With a cable,
+   `adb install -r app-release.apk` does the same.
 4. In the web app, open **Mobile app → Pair Android device** and scan the code.
 
-Each workflow run signs with a new debug key, so Android refuses to update an earlier APK. Unpair and
-uninstall the old one first. A fixed signing key in GitHub secrets would remove this step.
+A signed release APK installs over the previous one and keeps the pairing. The first switch from a debug
+APK is the exception: the key changes, so unpair and uninstall the old app once.
+
+### Signing key
+
+Not set up yet. The workflow signs a release APK once these four repository secrets exist:
+
+| Secret                      | Value                                                       |
+| --------------------------- | ----------------------------------------------------------- |
+| `ANDROID_KEYSTORE_BASE64`   | The output of `base64 -w0 release.jks`                      |
+| `ANDROID_KEYSTORE_PASSWORD` | The keystore password                                       |
+| `ANDROID_KEY_ALIAS`         | The key's alias, `persistent-mail` with the command below   |
+| `ANDROID_KEY_PASSWORD`      | The same password: `keytool` uses one for the store and key |
+
+Create the key once, outside the repository. `keytool` asks for the password:
+
+```bash
+keytool -genkeypair -keystore release.jks -alias persistent-mail -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Keep a private backup of the file and its password. With a different key, Android refuses to update the
+app, and it has to be uninstalled and paired again. Every run raises the version: `versionCode` is 100
+plus the run number, and the name is `1.0.<run number>`. A local `./gradlew assembleRelease` without the
+`ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`
+variables leaves the APK unsigned.
 
 For notifications, store the Firebase file as the repository secret `ANDROID_GOOGLE_SERVICES_JSON`
 (the output of `base64 -w0 android/app/google-services.json`) and set the three `FCM_*` variables on
@@ -152,6 +176,9 @@ Vercel.
   screen in light mode, reading offline, waiting for mail, sharing, revoking, and unpairing with and
   without a connection. A hostile email placed directly in the app's database made no network
   request. Notifications were tested with simulated pushes, not through Firebase.
+
+On 2026-12-29, the workflow's build step was run locally with a throwaway key, and version 108 installed over
+an unpaired 107. It has not run on GitHub with real secrets.
 
 ## Live in production
 

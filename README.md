@@ -151,7 +151,7 @@ TEST_DATABASE_URL="postgres://user:pass@localhost:5432/persistent_mail_test" pnp
 ```text
 .
 ├── .github/workflows/ci.yml           # CI pipeline (lint, format, typecheck, tests, dry-run, build)
-├── .github/workflows/android.yml      # Android unit tests and debug APK
+├── .github/workflows/android.yml      # Android unit tests and APK
 ├── android/                           # Native Android app (Kotlin, Gradle; not a pnpm package)
 ├── db/migrations/                     # Checked-in SQL migrations
 ├── docs/

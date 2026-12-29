@@ -19,8 +19,9 @@ android/local.properties
 android/.gradle/
 android/.kotlin/
 android/**/build/
-android/**/*.jks
-android/**/*.keystore
+# Signing keys, wherever they are
+*.jks
+*.keystore
 
 # Raw Stitch design exports (reference only)
 stitch_tempmail_designs/
