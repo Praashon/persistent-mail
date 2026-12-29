@@ -1,6 +1,6 @@
 <div align="center">
 
-# 📬 Persistent Mail
+# Persistent Mail
 
 **Your own private, receive-only email aliases. Self-hosted, for one person.**
 
@@ -22,14 +22,14 @@ Give every website its own address, keep it for as long as you like, and read th
 
 | | |
 | --- | --- |
-| 🔐 **Owner-only sign-in** | Google OAuth with one allowed account (`OWNER_EMAIL`). Everyone else is rejected, and nothing is stored about them. |
-| 🏷️ **Aliases that last** | Pick a name (`shopping@…`) or generate a random 26-character address. Up to 30 active inboxes, with no time expiry. |
-| 🗂️ **Predictable storage** | Each inbox keeps its newest 100 messages. The 101st removes the oldest, with a warning from 90. |
-| 🛡️ **Untrusted by default** | Email HTML is sanitized and shown in a locked-down frame. Scripts, forms, remote images, and remote styles are blocked. |
-| 🔢 **Codes and links** | Possible verification codes and links are pulled out for one-tap copying. They are guesses, and labeled that way. |
-| 🔔 **Optional notifications** | Web Push for browsers and Firebase Cloud Messaging for Android, each with a setting to hide sender and subject. |
-| 📱 **Native Android app** | Kotlin and Jetpack Compose. Pairs by QR code, reads saved mail offline, and has light and dark themes. |
-| 📤 **Your data** | Export to JSON or Markdown. Delete a message, clear an inbox, or retire an address for good. |
+| **Owner-only sign-in** | Google OAuth with one allowed account (`OWNER_EMAIL`). Everyone else is rejected, and nothing is stored about them. |
+| **Aliases that last** | Pick a name (`shopping@…`) or generate a random 26-character address. Up to 30 active inboxes, with no time expiry. |
+| **Predictable storage** | Each inbox keeps its newest 100 messages. The 101st removes the oldest, with a warning from 90. |
+| **Untrusted by default** | Email HTML is sanitized and shown in a locked-down frame. Scripts, forms, remote images, and remote styles are blocked. |
+| **Codes and links** | Possible verification codes and links are pulled out for one-tap copying. They are guesses, and labeled that way. |
+| **Optional notifications** | Web Push for browsers and Firebase Cloud Messaging for Android, each with a setting to hide sender and subject. |
+| **Native Android app** | Kotlin and Jetpack Compose. Pairs by QR code, reads saved mail offline, and has light and dark themes. |
+| **Your data** | Export to JSON or Markdown. Delete a message, clear an inbox, or retire an address for good. |
 
 ## How it works
 
