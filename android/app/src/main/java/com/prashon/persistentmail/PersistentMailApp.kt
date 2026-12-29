@@ -9,6 +9,7 @@ import com.prashon.persistentmail.data.MailApi
 import com.prashon.persistentmail.data.MailDatabase
 import com.prashon.persistentmail.data.MailRepository
 import com.prashon.persistentmail.data.Session
+import com.prashon.persistentmail.data.themeStore
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +18,7 @@ import kotlinx.coroutines.withContext
 
 class PersistentMailApp : Application() {
     val credentialStore by lazy { EncryptedCredentialStore(this) }
+    val themeStore by lazy { themeStore(this) }
 
     private val database by lazy {
         Room.databaseBuilder(this, MailDatabase::class.java, "mail.db")

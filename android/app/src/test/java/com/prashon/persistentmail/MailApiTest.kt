@@ -86,6 +86,14 @@ class MailApiTest {
     }
 
     @Test
+    fun `reads the inbox limit, which older servers may leave out`() = runBlocking {
+        answer(200, """{"inboxes":[${inbox("i1")}],"maxInboxesPerAccount":12}""")
+        assertEquals(12, api.inboxes(device).maxInboxesPerAccount)
+        answer(200, """{"inboxes":[]}""")
+        assertEquals(30, api.inboxes(device).maxInboxesPerAccount)
+    }
+
+    @Test
     fun `follows every page of messages`() = runBlocking {
         val message = """{"id":"m1","inboxId":"i1","receivedAt":"2026-12-28T10:00:00.000Z"}"""
         answer(200, """{"inbox":${inbox("i1")},"messages":[$message],"nextCursor":"next"}""")

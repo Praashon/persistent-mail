@@ -2,50 +2,73 @@
 
 package com.prashon.persistentmail.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.prashon.persistentmail.R
 import com.prashon.persistentmail.data.ApiException
 import com.prashon.persistentmail.data.ExportFormat
+import com.prashon.persistentmail.data.InboxEntity
 import com.prashon.persistentmail.data.MailRepository
 import com.prashon.persistentmail.data.MessageRow
 import com.prashon.persistentmail.mail.cleanText
@@ -165,37 +188,34 @@ fun MessagesScreen(model: MessagesViewModel, onOpen: (String) -> Unit, onBack: (
             onRefresh = { model.refresh() },
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 inbox?.let { inbox ->
-                    item {
-                        Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(4.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(inbox.address, Modifier.weight(1f), fontFamily = FontFamily.Monospace)
-                                TextButton(onClick = { copy(context, inbox.address) }) { Text("Copy") }
-                            }
-                            if (inbox.evictionWarning) EvictionNotice(inbox.messageCount, inbox.maxMessages, Modifier.fillMaxWidth())
-                            val waiting = model.secondsLeft > 0
-                            FilterChip(
-                                selected = waiting,
-                                onClick = { if (waiting) model.stopWaiting() else model.waitForMail() },
-                                label = { Text(if (waiting) "Waiting… ${model.secondsLeft}s · tap to stop" else "Wait for mail") },
-                            )
-                        }
+                    item(key = "header") {
+                        InboxHeader(inbox, model.secondsLeft, model::waitForMail, model::stopWaiting)
                     }
                 }
-                if (mail?.isEmpty() == true) {
-                    item {
-                        Text(
-                            "No messages. Pull down to check again.",
-                            Modifier.fillMaxWidth().padding(top = 72.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
+                // Not while the server has messages that this phone could not fetch yet.
+                if (mail?.isEmpty() == true && inbox?.messageCount == 0) {
+                    item(key = "empty") {
+                        EmptyState(
+                            R.drawable.ic_mail,
+                            "No messages",
+                            "New mail shows up here. Pull down to check again, or tap Wait for mail.",
+                            Modifier.animateItem(),
                         )
                     }
                 }
                 items(mail.orEmpty(), key = { it.id }) { message ->
-                    MessageItem(message, onOpen = { onOpen(message.id) }, onDelete = { deletingId = message.id })
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    MessageItem(
+                        message,
+                        onOpen = { onOpen(message.id) },
+                        onDelete = { deletingId = message.id },
+                        Modifier.animateItem(),
+                    )
                 }
             }
         }
@@ -222,47 +242,149 @@ fun MessagesScreen(model: MessagesViewModel, onOpen: (String) -> Unit, onBack: (
 }
 
 @Composable
-private fun MessageItem(message: MessageRow, onOpen: () -> Unit, onDelete: () -> Unit) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    parseSender(message.sender, message.envelopeFrom).name,
-                    Modifier.weight(1f),
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(relativeTime(message.receivedAt), color = muted, style = MaterialTheme.typography.bodySmall)
-            }
+private fun InboxHeader(inbox: InboxEntity, secondsLeft: Int, onWait: () -> Unit, onStop: () -> Unit) = Surface(
+    Modifier.fillMaxWidth(),
+    color = MaterialTheme.colorScheme.surfaceContainer,
+    shape = MaterialTheme.shapes.large,
+) {
+    Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                cleanText(message.subject).ifEmpty { "(No subject)" },
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyMedium,
+                inbox.address,
+                Modifier.weight(1f),
+                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodyLarge,
             )
-            val signs = listOfNotNull(
-                "Possible code".takeIf { message.otpCount > 0 },
-                when (message.attachmentCount) {
-                    0 -> null
-                    1 -> "1 attachment"
-                    else -> "${message.attachmentCount} attachments"
-                },
-            )
-            if (signs.isNotEmpty()) {
-                Text(
-                    signs.joinToString(" · "),
-                    color = MaterialTheme.colorScheme.secondary,
-                    style = MaterialTheme.typography.labelMedium,
-                )
+            CopyButton(inbox.address, "Copy address")
+        }
+        Capacity(inbox)
+        if (inbox.evictionWarning) EvictionNotice(inbox.messageCount, inbox.maxMessages, Modifier.fillMaxWidth())
+        AnimatedContent(secondsLeft > 0, label = "wait") { waiting ->
+            if (waiting) {
+                Waiting(secondsLeft, onStop)
+            } else {
+                Button(onWait, Modifier.fillMaxWidth()) {
+                    Icon(painterResource(R.drawable.ic_timer), contentDescription = null, Modifier.size(18.dp))
+                    Text("Wait for mail", Modifier.padding(start = 8.dp))
+                }
             }
         }
-        IconButton(onClick = onDelete) {
-            Icon(Icons.Default.Delete, contentDescription = "Delete message", tint = muted)
+    }
+}
+
+@Composable
+private fun Waiting(secondsLeft: Int, onStop: () -> Unit) {
+    val left by animateFloatAsState(
+        secondsLeft / WAIT_SECONDS.toFloat(),
+        tween(1_000, easing = LinearEasing),
+        label = "time left",
+    )
+    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
+        initialValue = 0.3f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
+        label = "pulse",
+    )
+    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, end = 8.dp, bottom = 12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(10.dp)
+                        .graphicsLayer { alpha = pulse }
+                        .background(MaterialTheme.colorScheme.primary, CircleShape),
+                )
+                Text("Waiting for mail · ${secondsLeft}s", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                TextButton(onStop) { Text("Stop") }
+            }
+            LinearProgressIndicator(
+                progress = { left },
+                modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                drawStopIndicator = {},
+            )
+        }
+    }
+}
+
+@Composable
+private fun MessageItem(message: MessageRow, onOpen: () -> Unit, onDelete: () -> Unit, modifier: Modifier) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val sender = parseSender(message.sender, message.envelopeFrom)
+    val currentOnDelete by rememberUpdatedState(onDelete)
+    val swipe = rememberSwipeToDismissBoxState(
+        confirmValueChange = {
+            if (it == SwipeToDismissBoxValue.EndToStart) currentOnDelete()
+            // The row always slides back. Only the confirmation dialog deletes.
+            it == SwipeToDismissBoxValue.Settled
+        },
+    )
+    SwipeToDismissBox(
+        swipe,
+        backgroundContent = {
+            Surface(
+                Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.errorContainer,
+                shape = MaterialTheme.shapes.large,
+            ) {
+                Box(Modifier.padding(horizontal = 24.dp), contentAlignment = Alignment.CenterEnd) {
+                    Icon(Icons.Default.Delete, contentDescription = null)
+                }
+            }
+        },
+        modifier = modifier,
+        enableDismissFromStartToEnd = false,
+    ) {
+        Surface(
+            onClick = onOpen,
+            // Swiping is not possible with a screen reader or a switch.
+            modifier = Modifier.fillMaxWidth().semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction("Delete message") {
+                        onDelete()
+                        true
+                    },
+                )
+            },
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = MaterialTheme.shapes.large,
+        ) {
+            Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Avatar(sender.name, sender.email?.lowercase() ?: sender.name)
+                Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            sender.name,
+                            Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(relativeTime(message.receivedAt), color = muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(
+                        cleanText(message.subject).ifEmpty { "(No subject)" },
+                        color = muted,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (message.otpCount > 0 || message.attachmentCount > 0) {
+                        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (message.otpCount > 0) Pill("Possible code", icon = R.drawable.ic_key)
+                            if (message.attachmentCount > 0) {
+                                val files = if (message.attachmentCount == 1) "1 attachment" else "${message.attachmentCount} attachments"
+                                Pill(
+                                    "${message.attachmentCount}",
+                                    Modifier.clearAndSetSemantics { contentDescription = files },
+                                    icon = R.drawable.ic_attachment,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

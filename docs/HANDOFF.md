@@ -99,6 +99,12 @@ A Kotlin and Compose app in `android/`, package `com.prashon.persistentmail`, An
 - `mail/EmailDocument.kt` is a copy of `email-srcdoc.ts`. Change both together.
 - Library versions are the newest that build with `compileSdk 35`. Raise that before raising them.
 - `google-services.json` is optional and ignored by Git. Without it, notifications are turned off.
+- `ui/Theme.kt` holds the colours, type, and shapes; `ui/Common.kt` holds the shared pieces. The theme
+  choice (System, Light, Dark) is kept in DataStore and applied in `MainActivity`. `AppTheme` overrides
+  the night setting below it, so `isSystemInDarkTheme()` answers for the app, not for the phone.
+- `mail/LocalPart.kt` repeats the address-name rules of `packages/shared/src/address.ts` for a hint while
+  typing. The server still decides. Change both together.
+- Swiping a message only opens the delete confirmation. Screen readers get a "Delete message" action.
 - Sharing from a message exports that message only. "Export inbox" in the inbox menu uses the server's
   export, which always covers the whole inbox.
 
@@ -179,6 +185,11 @@ Vercel.
 
 On 2026-12-29, the workflow's build step was run locally with a throwaway key, and version 108 installed over
 an unpaired 107. It has not run on GitHub with real secrets.
+
+Also on 2026-12-29, after the redesign and with the same emulator setup, without a crash: pairing by typing,
+creating custom and random addresses, search, copying, waiting for mail, swiping to cancel and to delete, the
+reader, reading a saved message offline, all three theme settings, and unpairing. Text at 200% was checked on
+the reader and message list. Scanning a real QR code and TalkBack were not tested again.
 
 ## Live in production
 

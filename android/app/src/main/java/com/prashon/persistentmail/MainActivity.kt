@@ -1,18 +1,28 @@
 package com.prashon.persistentmail
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.prashon.persistentmail.data.ApiException
 import com.prashon.persistentmail.push.MessageLink
 import com.prashon.persistentmail.push.messageLink
 import com.prashon.persistentmail.ui.AppRoot
 import com.prashon.persistentmail.ui.AppTheme
+import com.prashon.persistentmail.ui.isDark
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+
+// The colours enableEdgeToEdge() uses behind navigation buttons by default.
+private val LIGHT_SCRIM = Color.argb(0xe6, 0xff, 0xff, 0xff)
+private val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
 
 class MainActivity : ComponentActivity() {
     /** The message a tapped notification asked for, until the screens open it. */
@@ -26,7 +36,17 @@ class MainActivity : ComponentActivity() {
             renewPush()
         }
         setContent {
-            AppTheme { AppRoot(application as PersistentMailApp, requestedMessage) }
+            val app = application as PersistentMailApp
+            val theme by app.themeStore.data.collectAsStateWithLifecycle(null)
+            // Nothing is drawn until the choice is read, so the wrong theme never flashes.
+            val dark = (theme ?: return@setContent).isDark()
+            LaunchedEffect(dark) {
+                enableEdgeToEdge(
+                    SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                    SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { dark },
+                )
+            }
+            AppTheme(dark) { AppRoot(app, requestedMessage) }
         }
     }
 

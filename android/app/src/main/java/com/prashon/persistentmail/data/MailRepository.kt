@@ -38,8 +38,11 @@ class MailRepository(
         session.current()?.let { session.end(it, null) }
     }
 
-    suspend fun refreshInboxes() = session.sync { device ->
-        mail.replaceInboxes(api.inboxes(device).map { it.toEntity() })
+    /** Returns how many inboxes the server allows. */
+    suspend fun refreshInboxes(): Int = session.sync { device ->
+        val list = api.inboxes(device)
+        mail.replaceInboxes(list.inboxes.map { it.toEntity() })
+        list.maxInboxesPerAccount
     }
 
     suspend fun createInbox(localPart: String?): InboxEntity = session.sync { device ->

@@ -42,8 +42,7 @@ class MailApi {
         return decode(send(Request.Builder().url(url(baseUrl, "devices", "pair")).post(body).build()))
     }
 
-    suspend fun inboxes(device: Credentials): List<InboxDto> =
-        decode<InboxList>(call(device, "GET", "inboxes")).inboxes
+    suspend fun inboxes(device: Credentials): InboxList = decode(call(device, "GET", "inboxes"))
 
     /** The server picks a random address when no name is given. */
     suspend fun createInbox(device: Credentials, localPart: String?): InboxDto {

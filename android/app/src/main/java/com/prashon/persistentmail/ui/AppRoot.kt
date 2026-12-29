@@ -4,6 +4,10 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -13,6 +17,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -39,6 +44,9 @@ private data class ReaderRoute(val inboxId: String, val messageId: String)
 
 @Serializable
 private object SettingsRoute
+
+private val SLIDE = tween<IntOffset>(300)
+private val FADE = tween<Float>(300)
 
 /** Tells "not read from disk yet" apart from "not paired". */
 private class Pairing(val device: Credentials?)
@@ -86,7 +94,14 @@ private fun MailScreens(
 ) {
     val navigation = rememberNavController()
     val repository = app.repository
-    NavHost(navigation, startDestination = InboxesRoute) {
+    NavHost(
+        navigation,
+        startDestination = InboxesRoute,
+        enterTransition = { slideIntoContainer(SlideDirection.Start, SLIDE) + fadeIn(FADE) },
+        exitTransition = { slideOutOfContainer(SlideDirection.Start, SLIDE) { it / 4 } + fadeOut(FADE) },
+        popEnterTransition = { slideIntoContainer(SlideDirection.End, SLIDE) { it / 4 } + fadeIn(FADE) },
+        popExitTransition = { slideOutOfContainer(SlideDirection.End, SLIDE) + fadeOut(FADE) },
+    ) {
         composable<InboxesRoute> {
             InboxesScreen(
                 viewModel { InboxesViewModel(repository) },
@@ -112,7 +127,7 @@ private fun MailScreens(
         }
         composable<SettingsRoute> {
             SettingsScreen(
-                viewModel { SettingsViewModel(repository) },
+                viewModel { SettingsViewModel(repository, app.themeStore) },
                 device = device,
                 onBack = navigation::popBackStack,
             )

@@ -1,17 +1,30 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package com.prashon.persistentmail.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,15 +34,40 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.datastore.core.DataStore
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import com.prashon.persistentmail.BuildConfig
+import com.prashon.persistentmail.R
 import com.prashon.persistentmail.data.ApiException
 import com.prashon.persistentmail.data.Credentials
 import com.prashon.persistentmail.data.DeviceRevokedException
 import com.prashon.persistentmail.data.MailRepository
+import com.prashon.persistentmail.data.ThemePreference
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
-class SettingsViewModel(private val repository: MailRepository) : MailViewModel() {
+class SettingsViewModel(
+    private val repository: MailRepository,
+    private val themes: DataStore<ThemePreference>,
+) : MailViewModel() {
+    /** Null until the choice is read. */
+    val theme = themes.data.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setTheme(theme: ThemePreference) {
+        viewModelScope.launch { themes.updateData { theme } }
+    }
+
     /** Offers to remove the pairing on this phone only, after the server could not be told. */
     var unpairFailed by mutableStateOf(false)
 
@@ -62,35 +100,63 @@ fun SettingsScreen(model: SettingsViewModel, device: Credentials, onBack: () -> 
             Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Detail("Signed in as", device.email)
-            Detail("Mail domain", device.mailDomain)
-            Detail("This phone", device.deviceLabel)
-            Detail("Server", device.baseUrl)
-            HorizontalDivider()
-            val canChange = BuildConfig.FCM_ENABLED && !model.busy
-            Toggle(
-                "Background notifications",
-                if (BuildConfig.FCM_ENABLED) {
-                    "Tell me about new mail, even when the app is closed."
-                } else {
-                    "Not available: this build was made without Firebase."
-                },
-                checked = device.pushEnabled,
-                enabled = canChange,
-            ) { on -> if (on) askingPermission = true else model.setPush(false, device.hideDetails) }
-            Toggle(
-                "Hide sender and subject",
-                "Google delivers notifications and can read them. This sends only “New email”.",
-                checked = device.hideDetails,
-                enabled = canChange,
-            ) { model.setPush(device.pushEnabled, it) }
-            HorizontalDivider()
-            OutlinedButton(
-                onClick = { unpairing = true },
-                enabled = !model.busy,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Unpair this device") }
+            SettingsCard("Account and device", rememberVectorPainter(Icons.Default.Person)) {
+                Detail("Signed in as", device.email)
+                Detail("Mail domain", device.mailDomain)
+                Detail("This phone", device.deviceLabel)
+                Detail("Server", device.baseUrl)
+            }
+            SettingsCard("Appearance", painterResource(R.drawable.ic_palette)) {
+                val theme by model.theme.collectAsStateWithLifecycle()
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    ThemePreference.entries.forEachIndexed { index, option ->
+                        SegmentedButton(
+                            selected = option == theme,
+                            onClick = { model.setTheme(option) },
+                            shape = SegmentedButtonDefaults.itemShape(index, ThemePreference.entries.size),
+                        ) { Text(option.label) }
+                    }
+                }
+            }
+            SettingsCard("Notifications", rememberVectorPainter(Icons.Default.Notifications)) {
+                val canChange = BuildConfig.FCM_ENABLED && !model.busy
+                Toggle(
+                    "Background notifications",
+                    if (BuildConfig.FCM_ENABLED) {
+                        "Tell me about new mail, even when the app is closed."
+                    } else {
+                        "Not available: this build was made without Firebase."
+                    },
+                    checked = device.pushEnabled,
+                    enabled = canChange,
+                ) { on -> if (on) askingPermission = true else model.setPush(false, device.hideDetails) }
+                Toggle(
+                    "Hide sender and subject",
+                    "Google delivers notifications and can read them. This sends only “New email”.",
+                    checked = device.hideDetails,
+                    enabled = canChange,
+                ) { model.setPush(device.pushEnabled, it) }
+            }
+            SettingsCard("Danger zone", rememberVectorPainter(Icons.Default.Warning), MaterialTheme.colorScheme.error) {
+                Text(
+                    "Unpairing removes saved mail from this phone. Your inboxes stay on the server.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedButton(
+                    onClick = { unpairing = true },
+                    enabled = !model.busy,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Unpair this device") }
+            }
+            Text(
+                "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 
@@ -118,6 +184,31 @@ fun SettingsScreen(model: SettingsViewModel, device: Credentials, onBack: () -> 
             onDismiss = { model.unpairFailed = false },
             onConfirm = { model.forget() },
         )
+    }
+}
+
+@Composable
+private fun SettingsCard(
+    title: String,
+    icon: Painter,
+    accent: Color = MaterialTheme.colorScheme.primary,
+    content: @Composable ColumnScope.() -> Unit,
+) = Surface(
+    Modifier.fillMaxWidth(),
+    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    shape = MaterialTheme.shapes.large,
+) {
+    Column(Modifier.padding(16.dp), Arrangement.spacedBy(14.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, Modifier.size(20.dp), tint = accent)
+            Text(
+                title,
+                Modifier.semantics { heading() },
+                color = accent,
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+        content()
     }
 }
 

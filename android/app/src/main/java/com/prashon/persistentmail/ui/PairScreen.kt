@@ -7,18 +7,21 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -29,13 +32,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.prashon.persistentmail.BuildConfig
+import com.prashon.persistentmail.R
 import com.prashon.persistentmail.data.ApiException
 import com.prashon.persistentmail.data.MailRepository
 import com.prashon.persistentmail.data.Session
@@ -104,13 +114,19 @@ class PairViewModel(private val repository: MailRepository, session: Session) : 
 fun PairScreen(model: PairViewModel) {
     val notice by model.notice.collectAsStateWithLifecycle()
     var scanning by rememberSaveable { mutableStateOf(false) }
+    var typing by rememberSaveable { mutableStateOf(false) }
     val askForCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (it) scanning = true else model.say("Without the camera, type the code below instead.")
+        if (it) {
+            scanning = true
+        } else {
+            typing = true
+            model.say("Without the camera, type the code below instead.")
+        }
     }
 
     BackHandler(scanning) { scanning = false }
     AppScreen(
-        title = if (scanning) "Scan the code" else "Pair this phone",
+        title = if (scanning) "Scan the code" else "",
         model = model,
         onBack = if (scanning) ({ scanning = false }) else null,
     ) { padding ->
@@ -119,6 +135,7 @@ fun PairScreen(model: PairViewModel) {
                 Modifier.padding(padding).fillMaxSize(),
                 onUnavailable = {
                     scanning = false
+                    typing = true
                     model.say("The camera is not available. Type the code below instead.")
                 },
             ) { text ->
@@ -132,6 +149,7 @@ fun PairScreen(model: PairViewModel) {
             Modifier.padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            BrandHeader()
             notice?.let {
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
@@ -139,49 +157,98 @@ fun PairScreen(model: PairViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(it, Modifier.padding(16.dp)) }
             }
-            Text(
-                "In the web app, open Mobile app and choose Pair Android device. Then scan the code it shows.",
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Button(
-                onClick = { askForCamera.launch(Manifest.permission.CAMERA) },
-                enabled = !model.busy,
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (model.busy) "Pairing…" else "Scan QR code") }
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            Text("Or type the code", style = MaterialTheme.typography.titleMedium)
-            OutlinedTextField(
-                model.server,
-                { model.server = it },
-                label = { Text("Server URL") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                model.code,
-                { model.code = it },
-                label = { Text("Pairing code") },
-                placeholder = { Text("XXXX-XXXX-XXXX-XXXX") },
-                singleLine = true,
-                // No suggestions: the keyboard should not learn the code.
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Characters,
-                    autoCorrectEnabled = false,
-                    keyboardType = KeyboardType.Ascii,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            ScanCard(busy = model.busy) { askForCamera.launch(Manifest.permission.CAMERA) }
             OutlinedTextField(
                 model.label,
                 { model.label = it.take(MAX_LABEL) },
                 label = { Text("Device name") },
                 singleLine = true,
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedButton(onClick = model::submit, enabled = !model.busy, modifier = Modifier.fillMaxWidth()) {
-                Text("Pair with code")
+            Collapsible("Enter code manually", R.drawable.ic_key, typing, onToggle = { typing = !typing }) {
+                ManualCode(model)
             }
         }
+    }
+}
+
+@Composable
+private fun BrandHeader() = Column(
+    Modifier.fillMaxWidth(),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    Image(
+        painterResource(R.drawable.ic_launcher_foreground),
+        contentDescription = null,
+        Modifier.size(88.dp).background(colorResource(R.color.launcher_background), MaterialTheme.shapes.extraLarge),
+    )
+    Text(
+        "Persistent Mail",
+        Modifier.semantics { heading() },
+        style = MaterialTheme.typography.headlineMedium,
+    )
+    Text(
+        "Your private inboxes, on this phone.",
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
+
+@Composable
+private fun ScanCard(busy: Boolean, onScan: () -> Unit) = Surface(
+    Modifier.fillMaxWidth(),
+    color = MaterialTheme.colorScheme.primaryContainer,
+    shape = MaterialTheme.shapes.extraLarge,
+) {
+    Column(
+        Modifier.padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(painterResource(R.drawable.ic_qr_code), contentDescription = null, Modifier.size(72.dp))
+        Text("Pair this phone", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "In the web app, open Mobile app and choose Pair Android device. Then scan the code it shows.",
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Button(onScan, Modifier.fillMaxWidth(), enabled = !busy) { Text(if (busy) "Pairing…" else "Scan QR code") }
+    }
+}
+
+@Composable
+private fun ManualCode(model: PairViewModel) = Column(
+    Modifier.padding(top = 8.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    OutlinedTextField(
+        model.server,
+        { model.server = it },
+        label = { Text("Server URL") },
+        singleLine = true,
+        shape = MaterialTheme.shapes.small,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    OutlinedTextField(
+        model.code,
+        { model.code = it },
+        label = { Text("Pairing code") },
+        placeholder = { Text("XXXX-XXXX-XXXX-XXXX") },
+        singleLine = true,
+        shape = MaterialTheme.shapes.small,
+        // No suggestions: the keyboard should not learn the code.
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Characters,
+            autoCorrectEnabled = false,
+            keyboardType = KeyboardType.Ascii,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    OutlinedButton(onClick = model::submit, enabled = !model.busy, modifier = Modifier.fillMaxWidth()) {
+        Text("Pair with code")
     }
 }

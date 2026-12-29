@@ -41,8 +41,11 @@ data class InboxDto(
     val evictionWarning: Boolean,
 )
 
+/** Shown until the server has told its own limit. */
+const val DEFAULT_MAX_INBOXES = 30
+
 @Serializable
-class InboxList(val inboxes: List<InboxDto>)
+class InboxList(val inboxes: List<InboxDto>, val maxInboxesPerAccount: Int = DEFAULT_MAX_INBOXES)
 
 @Serializable
 class InboxAnswer(val inbox: InboxDto)
