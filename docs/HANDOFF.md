@@ -104,6 +104,8 @@ A Kotlin and Compose app in `android/`, package `com.prashon.persistentmail`, An
   the night setting below it, so `isSystemInDarkTheme()` answers for the app, not for the phone.
 - `mail/LocalPart.kt` repeats the address-name rules of `packages/shared/src/address.ts` for a hint while
   typing. The server still decides. Change both together.
+- The notification switches move at once and save behind it (`ui/LatestSave.kt`). A failed save moves them
+  back and shows why.
 - Swiping a message only opens the delete confirmation. Screen readers get a "Delete message" action.
 - Sharing from a message exports that message only. "Export inbox" in the inbox menu uses the server's
   export, which always covers the whole inbox.

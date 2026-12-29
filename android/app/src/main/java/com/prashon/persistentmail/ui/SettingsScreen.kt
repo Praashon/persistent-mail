@@ -57,6 +57,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+data class PushChoice(val enabled: Boolean, val hideDetails: Boolean)
+
 class SettingsViewModel(
     private val repository: MailRepository,
     private val themes: DataStore<ThemePreference>,
@@ -71,7 +73,9 @@ class SettingsViewModel(
     /** Offers to remove the pairing on this phone only, after the server could not be told. */
     var unpairFailed by mutableStateOf(false)
 
-    fun setPush(enabled: Boolean, hideDetails: Boolean) = launchBusy { repository.setPush(enabled, hideDetails) }
+    val push = LatestSave<PushChoice> { repository.setPush(it.enabled, it.hideDetails) }
+
+    fun setPush(choice: PushChoice) = launchBusy { push.set(choice) }
 
     fun notificationsBlocked() {
         messages.trySend("Allow notifications for this app in Android settings first.")
@@ -94,6 +98,7 @@ class SettingsViewModel(
 fun SettingsScreen(model: SettingsViewModel, device: Credentials, onBack: () -> Unit) {
     var unpairing by rememberSaveable { mutableStateOf(false) }
     var askingPermission by rememberSaveable { mutableStateOf(false) }
+    val push = model.push.choice ?: PushChoice(device.pushEnabled, device.hideDetails)
 
     AppScreen(title = "Settings", model = model, onBack = onBack) { padding ->
         Column(
@@ -119,7 +124,7 @@ fun SettingsScreen(model: SettingsViewModel, device: Credentials, onBack: () -> 
                 }
             }
             SettingsCard("Notifications", rememberVectorPainter(Icons.Default.Notifications)) {
-                val canChange = BuildConfig.FCM_ENABLED && !model.busy
+                val canChange = BuildConfig.FCM_ENABLED && (!model.busy || model.push.saving)
                 Toggle(
                     "Background notifications",
                     if (BuildConfig.FCM_ENABLED) {
@@ -127,15 +132,15 @@ fun SettingsScreen(model: SettingsViewModel, device: Credentials, onBack: () -> 
                     } else {
                         "Not available: this build was made without Firebase."
                     },
-                    checked = device.pushEnabled,
+                    checked = push.enabled,
                     enabled = canChange,
-                ) { on -> if (on) askingPermission = true else model.setPush(false, device.hideDetails) }
+                ) { on -> if (on) askingPermission = true else model.setPush(push.copy(enabled = false)) }
                 Toggle(
                     "Hide sender and subject",
                     "Google delivers notifications and can read them. This sends only “New email”.",
-                    checked = device.hideDetails,
+                    checked = push.hideDetails,
                     enabled = canChange,
-                ) { model.setPush(device.pushEnabled, it) }
+                ) { model.setPush(push.copy(hideDetails = it)) }
             }
             SettingsCard("Danger zone", rememberVectorPainter(Icons.Default.Warning), MaterialTheme.colorScheme.error) {
                 Text(
@@ -145,7 +150,7 @@ fun SettingsScreen(model: SettingsViewModel, device: Credentials, onBack: () -> 
                 )
                 OutlinedButton(
                     onClick = { unpairing = true },
-                    enabled = !model.busy,
+                    enabled = !model.busy && !model.push.saving,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Unpair this device") }
@@ -163,7 +168,7 @@ fun SettingsScreen(model: SettingsViewModel, device: Credentials, onBack: () -> 
     if (askingPermission) {
         NotificationPermission { allowed ->
             askingPermission = false
-            if (allowed) model.setPush(true, device.hideDetails) else model.notificationsBlocked()
+            if (allowed) model.setPush(push.copy(enabled = true)) else model.notificationsBlocked()
         }
     }
     if (unpairing) {
